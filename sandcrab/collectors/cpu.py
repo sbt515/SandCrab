@@ -241,9 +241,11 @@ class CPUCollector:
     def _apply_lhm(self, info: CPUInfo, snap: lhm.LHMSnapshot) -> None:
         info.sensor_backend = "LibreHardwareMonitor"
 
-        # Package / die temp
+        # Package / die temp (restrict hardware so GPU "Package"/"Core" never win)
         for key in ("CPU Package", "Core (Tctl/Tdie)", "CPU Tctl/Tdie", "Package"):
-            s = snap.find(key, "Temperature")
+            s = snap.find(key, "Temperature", hardware_contains="cpu") or snap.find(
+                key, "Temperature", hardware_contains="amd"
+            ) or snap.find(key, "Temperature", hardware_contains="intel")
             if s and s.value is not None:
                 info.package_temp_c = s.value
                 break
@@ -253,19 +255,29 @@ class CPUCollector:
                 info.package_temp_c = max(t.value for t in temps if t.value is not None)
 
         # Power
-        for key in ("Package", "CPU Package", "PPT"):
-            s = snap.find(key, "Power")
-            if s and s.value is not None:
+        for key in ("CPU Package", "Package", "PPT"):
+            s = (
+                snap.find(key, "Power", hardware_contains="cpu")
+                or snap.find(key, "Power", hardware_contains="amd")
+                or snap.find(key, "Power", hardware_contains="intel")
+            )
+            if s and s.value is not None and s.value > 0:
                 info.power_package_w = s.value
                 break
-        s = snap.find("CPU Cores", "Power") or snap.find("Cores", "Power")
-        if s and s.value is not None:
+        s = snap.find("CPU Cores", "Power") or snap.find(
+            "Cores", "Power", hardware_contains="cpu"
+        )
+        if s and s.value is not None and s.value > 0:
             info.power_cores_w = s.value
 
-        # VID / Voltage
-        for key in ("CPU Core", "Core", "VID", "Vcore"):
-            s = snap.find(key, "Voltage")
-            if s and s.value is not None:
+        # VID / Voltage — prefer sensors named VID/Vcore over generic "Core"
+        for key in ("VID", "Vcore", "CPU Core", "Core"):
+            s = (
+                snap.find(key, "Voltage", hardware_contains="cpu")
+                or snap.find(key, "Voltage", hardware_contains="amd")
+                or snap.find(key, "Voltage", hardware_contains="intel")
+            )
+            if s and s.value is not None and s.value > 0:
                 info.vid_v = s.value
                 break
 

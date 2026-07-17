@@ -95,7 +95,7 @@ class CPUTab(ScrollableTab):
         self.core_frame.grid_columnconfigure(0, weight=1)
         self.core_hint = ctk.CTkLabel(
             self.core_frame,
-            text="Core temperatures require LibreHardwareMonitorLib.dll (see README) or sensor drivers.",
+            text="Core temps need PawnIO (system install) + LHM — see README: winget install namazso.PawnIO",
             font=T.FONTS["small"],
             text_color=T.TEXT_MUTED,
             anchor="w",

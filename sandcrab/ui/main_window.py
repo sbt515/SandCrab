@@ -25,11 +25,12 @@ from sandcrab.ui.summary_tab import SummaryTab
 logger = logging.getLogger(__name__)
 
 # Poll cadence by focus (ms). Active hardware tabs refresh more often.
+# CPU is slightly slower because LibreHardwareMonitor/PawnIO MSR walks are heavy.
 POLL_MS = {
-    "CPU": 2000,
+    "CPU": 2500,
     "GPU": 2000,
     "Storage": 8000,
-    "Summary": 6000,
+    "Summary": 10000,
 }
 DEFAULT_POLL_MS = 3000
 UI_PUMP_MS = 100  # how often UI checks for finished sensor work
@@ -61,14 +62,6 @@ class SandCrabApp(ctk.CTk):
         self._result_q: queue.Queue = queue.Queue()
         self._stop = threading.Event()
 
-        try:
-            self.cpu_c.get_static()
-            self.gpu_c._build_base()
-            self.storage_c.list_drives()
-            self.system_c.sample()
-        except Exception:
-            logger.exception("startup sensor warm-up failed")
-
         self._build_chrome()
         self._build_tabs()
 
@@ -76,10 +69,29 @@ class SandCrabApp(ctk.CTk):
             target=self._worker_loop, name="sandcrab-sensors", daemon=True
         )
         self._worker.start()
+        # Warm static identity + LHM off the UI thread (was blocking first paint ~3s+)
+        self.after(50, self._start_background_warmup)
         self.after(UI_PUMP_MS, self._ui_pump)
         # Background UBM CSV refresh if files are missing or older than 7 days
         self.after(800, self._start_ubm_auto_refresh)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _start_background_warmup(self) -> None:
+        def work() -> None:
+            try:
+                self.cpu_c.get_static()
+                self.gpu_c._build_base()
+                self.storage_c.list_drives()
+                self.system_c.sample()
+                # Open LHM once so first CPU-tab poll is not a cold Open()+walk
+                if lhm.is_available():
+                    lhm.snapshot(max_age_s=0, include={"cpu", "gpu", "memory"})
+            except Exception:
+                logger.exception("startup sensor warm-up failed")
+            if not self._stop.is_set():
+                self._next_poll_mono = 0.0
+
+        threading.Thread(target=work, name="sandcrab-warmup", daemon=True).start()
 
     def _start_ubm_auto_refresh(self) -> None:
         """Refresh UserBenchmark CSVs in the background when stale/missing."""
@@ -285,13 +297,12 @@ class SandCrabApp(ctk.CTk):
         poll_count = int(job.get("poll_count") or 0)
         data: dict[str, Any] = {}
 
-        need_cpu_full = tab in ("CPU", "Summary") or force
-        snap = lhm.snapshot() if need_cpu_full else None
-
         if tab == "CPU":
+            snap = lhm.snapshot(include={"cpu", "memory"})
             data["cpu"] = self.cpu_c.sample(snap=snap, include_sensors=True, light=False)
             data["gpu"] = self.gpu_c.sample(light=True, include_sensors=False)
         elif tab == "GPU":
+            snap = lhm.snapshot(include={"gpu"})
             data["gpu"] = self.gpu_c.sample(snap=snap, include_sensors=True, light=False)
             data["cpu"] = self.cpu_c.sample(include_sensors=False, light=True)
         elif tab == "Storage":
@@ -300,8 +311,9 @@ class SandCrabApp(ctk.CTk):
             if force or poll_count % 2 == 0:
                 data["drives"] = self.storage_c.list_drives()
         elif tab == "Summary":
-            data["cpu"] = self.cpu_c.sample(snap=snap, include_sensors=True, light=False)
-            data["gpu"] = self.gpu_c.sample(snap=snap, include_sensors=True, light=False)
+            # Scoring uses static identity + UBM CSVs — skip full LHM walks here.
+            data["cpu"] = self.cpu_c.sample(include_sensors=False, light=True)
+            data["gpu"] = self.gpu_c.sample(light=True, include_sensors=False)
             data["system"] = self.system_c.sample()
             data["drives"] = self.storage_c.list_drives()
         else:

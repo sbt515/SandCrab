@@ -16,7 +16,11 @@ from sandcrab.collectors.storage import DriveInfo
 from sandcrab.collectors.system import SystemInfo
 from sandcrab.scoring.scorer import ScoreReport, SystemScorer
 from sandcrab.scoring.ubm_db import UBMPart
-from sandcrab.scoring.ubm_links import amazon_search_url, build_pcbuilder_url
+from sandcrab.scoring.ubm_links import (
+    amazon_search_url,
+    build_pcbuilder_url,
+    fetch_virtual_benchmarks,
+)
 from sandcrab.scoring.upgrades import UpgradeAdvisor, UpgradeOption, UpgradePlan
 from sandcrab.ui.widgets import Card, KeyValueGrid, ProgressRow, ScrollableTab, StatBadge, set_text
 
@@ -38,6 +42,9 @@ class SummaryTab(ScrollableTab):
         self._last_insight = ""
         self._last_notes = ""
         self._score_cache: dict[str, str] = {}
+        self._vbench_fetching = False
+        self._vbench_key: str | None = None
+        self._pending_ctx: dict[str, Any] | None = None
         self._build()
 
     def _build(self) -> None:
@@ -53,7 +60,7 @@ class SummaryTab(ScrollableTab):
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
             header,
-            text="Effective Speed indices + PC Builder weights (Game / Desk / Work) from userbenchmark.com",
+            text="Component Effective Speed from UBM CSVs · Game/Desk/Work from PC Builder Virtual Benchmarks when online",
             font=T.FONTS["body"],
             text_color=T.TEXT_MUTED,
             anchor="w",
@@ -270,7 +277,7 @@ class SummaryTab(ScrollableTab):
         cap = primary.total_gb if primary else 0.0
         sto_name = primary.model if primary else ""
 
-        report = self.scorer.score(
+        score_kwargs = dict(
             cpu_name=cpu.model,
             cpu_cores=cpu.core_count,
             cpu_threads=cpu.thread_count,
@@ -287,6 +294,7 @@ class SummaryTab(ScrollableTab):
                 "os": system.os_name,
             },
         )
+        report = self.scorer.score(**score_kwargs)
         self._last_report = report
         self._matched_parts = {
             "cpu": self._part_from_component(report, "CPU"),
@@ -299,6 +307,85 @@ class SummaryTab(ScrollableTab):
         self._motherboard_product = system.model or ""
         plan = self.advisor.recommend(report)
         self._render(report, plan, cpu, gpu, system, drives)
+
+        # Pull website Virtual Benchmarks in the background so Game/Desk/Work match PC Builder
+        self._pending_ctx = {
+            "score_kwargs": score_kwargs,
+            "cpu": cpu,
+            "gpu": gpu,
+            "system": system,
+            "drives": drives,
+        }
+        self._schedule_virtual_benchmarks()
+
+    def _schedule_virtual_benchmarks(self) -> None:
+        if self._vbench_fetching:
+            return
+        parts_key = "|".join(
+            [
+                (p.display_name if p else "") + f":{p.benchmark if p else 0}"
+                for p in (
+                    self._matched_parts.get("cpu"),
+                    self._matched_parts.get("gpu"),
+                    self._matched_parts.get("storage"),
+                    self._matched_parts.get("ram"),
+                )
+            ]
+        )
+        parts_key += f"|{self._motherboard_name}|{self._motherboard_product}"
+        if parts_key == self._vbench_key and self._last_report and self._last_report.score_mode == "pcbuilder_virtual":
+            return
+
+        self._vbench_fetching = True
+
+        def work() -> None:
+            url = ""
+            vb = None
+            try:
+                url = build_pcbuilder_url(
+                    cpu=self._matched_parts.get("cpu"),
+                    gpu=self._matched_parts.get("gpu"),
+                    ssd=self._matched_parts.get("storage"),
+                    ram=self._matched_parts.get("ram"),
+                    motherboard_name=self._motherboard_name,
+                    motherboard_product=self._motherboard_product,
+                    tab=None,
+                )
+                vb = fetch_virtual_benchmarks(url)
+            except Exception:
+                vb = None
+            finally:
+                self.after(0, lambda: self._apply_virtual_benchmarks(url, vb, parts_key))
+
+        threading.Thread(target=work, name="sandcrab-vbench", daemon=True).start()
+
+    def _apply_virtual_benchmarks(
+        self,
+        url: str,
+        vb: dict[str, float] | None,
+        parts_key: str,
+    ) -> None:
+        self._vbench_fetching = False
+        if not vb or not self._pending_ctx:
+            return
+        ctx = self._pending_ctx
+        kwargs = dict(ctx["score_kwargs"])
+        extra = dict(kwargs.get("extra") or {})
+        extra["virtual_benchmarks"] = vb
+        extra["pcbuilder_url"] = url
+        kwargs["extra"] = extra
+        report = self.scorer.score(**kwargs)
+        self._last_report = report
+        self._vbench_key = parts_key
+        plan = self.advisor.recommend(report)
+        self._render(
+            report,
+            plan,
+            ctx["cpu"],
+            ctx["gpu"],
+            ctx["system"],
+            ctx["drives"],
+        )
 
     def _set_score_badge(self, badge: StatBadge, key: str, value: str) -> None:
         if self._score_cache.get(key) == value:
@@ -320,10 +407,15 @@ class SummaryTab(ScrollableTab):
         self._set_score_badge(self.s_desktop, "desktop", f"{report.desktop:.0f}%")
         self._set_score_badge(self.s_work, "work", f"{report.workstation:.0f}%")
 
+        src = (
+            "PC Builder Virtual Benchmarks"
+            if report.score_mode == "pcbuilder_virtual"
+            else "local FAQ-weight blend (may differ from website)"
+        )
         class_text = (
             f"Classifications — Gaming: {report.gaming_class}  ·  "
             f"Desktop: {report.desktop_class}  ·  "
-            f"Workstation: {report.workstation_class}"
+            f"Workstation: {report.workstation_class}  ·  {src}"
         )
         if class_text != self._last_class_text:
             self._last_class_text = class_text

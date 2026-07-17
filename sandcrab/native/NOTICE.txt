@@ -1,0 +1,27 @@
+﻿LibreHardwareMonitorLib (and dependencies in this folder)
+========================================================
+
+Version:  0.9.6
+Source:   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6
+Package:  LibreHardwareMonitor.zip (library DLLs only; GUI not redistributed)
+
+License:  Mozilla Public License 2.0 (MPL-2.0)
+          See LICENSE-LibreHardwareMonitor.txt
+          Source code for this Covered Software:
+          https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+
+Third-party components: see THIRD-PARTY-NOTICES-LibreHardwareMonitor.txt
+
+SandCrab loads LibreHardwareMonitorLib.dll via pythonnet when present.
+
+PawnIO (NOT included in this folder)
+------------------------------------
+Modern LibreHardwareMonitor uses PawnIO for kernel-level hardware access
+(CPU DTS/MSR temps, real package power, many motherboard sensors, etc.).
+
+PawnIO is a separate system-wide driver install:
+  https://pawnio.eu/
+  winget install -e --id namazso.PawnIO
+
+License: GPL-2.0 — https://github.com/namazso/PawnIO
+SandCrab does not redistribute PawnIO binaries; users install it themselves.

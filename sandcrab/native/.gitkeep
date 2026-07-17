@@ -1,1 +1,2 @@
-# Place LibreHardwareMonitorLib.dll here for full sensor support.
+# LibreHardwareMonitorLib.dll and runtime dependencies live in this folder.
+# See NOTICE.txt for version, license (MPL-2.0), and source attribution.

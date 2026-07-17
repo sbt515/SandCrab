@@ -411,6 +411,62 @@ def build_pcbuilder_url(
     return url
 
 
+def fetch_virtual_benchmarks(
+    url: str,
+    *,
+    timeout: float = 14.0,
+) -> dict[str, float] | None:
+    """Fetch Game / Desk / Work % from a PC Builder page (server Virtual Benchmarks).
+
+    UserBenchmark's website composites are *not* a simple linear blend of the
+    public CSV Effective Speeds (the FAQ weights alone yield different numbers).
+    The PC Builder page embeds the authoritative values as:
+      Baseline Bench: Game 68%, Desk 102%, Work 67%
+    """
+    if not url or "PCBuilder" not in url:
+        return None
+    cache_key = f"vbench:{url.split('?')[0]}"
+    cached = _cache.get(cache_key)
+    if cached:
+        try:
+            g, d, w = (float(x) for x in cached.split(","))
+            return {"gaming": g, "desktop": d, "workstation": w}
+        except Exception:
+            pass
+
+    html = _fetch(url, timeout=timeout)
+    if not html:
+        return None
+
+    m = re.search(
+        r"Baseline\s+Bench:\s*Game\s*([\d.]+)%\s*,\s*Desk\s*([\d.]+)%\s*,\s*Work\s*([\d.]+)%",
+        html,
+        re.I,
+    )
+    if not m:
+        # Fall back to Virtual Benchmarks block labels
+        mg = re.search(r">\s*Gaming\s*([\d.]+)%\s*<", html, re.I)
+        md = re.search(r">\s*Desktop\s*([\d.]+)%\s*<", html, re.I)
+        mw = re.search(r">\s*Workstation\s*([\d.]+)%\s*<", html, re.I)
+        if not (mg and md and mw):
+            return None
+        g, d, w = float(mg.group(1)), float(md.group(1)), float(mw.group(1))
+    else:
+        g, d, w = float(m.group(1)), float(m.group(2)), float(m.group(3))
+
+    if g <= 0 and d <= 0 and w <= 0:
+        return None
+
+    try:
+        _cache.set(cache_key, f"{g},{d},{w}")
+        _cache.save()
+    except Exception:
+        pass
+
+    logger.info("UBM Virtual Benchmarks from PC Builder: Game %.0f Desk %.0f Work %.0f", g, d, w)
+    return {"gaming": g, "desktop": d, "workstation": w}
+
+
 def build_pcbuilder_url_from_ids(
     ids: Iterable[str],
     tab: str = "CPU",

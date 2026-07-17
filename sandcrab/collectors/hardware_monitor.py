@@ -1,8 +1,10 @@
-"""Optional LibreHardwareMonitor bridge via pythonnet.
+"""LibreHardwareMonitor bridge via pythonnet.
 
-If LibreHardwareMonitorLib.dll is placed in sandcrab/native/, sensor
-readings (temps, power, clocks, VID) become available. Otherwise collectors
-fall back to WMI / psutil / nvidia-smi.
+Bundled LibreHardwareMonitorLib.dll (sandcrab/native/) exposes sensors when
+pythonnet can load it. Many CPU package/core temps, real RAPL power, VID, and
+motherboard Super I/O readings also need the separate PawnIO system driver
+(https://pawnio.eu/ — not redistributed here). Without PawnIO, collectors fall
+back to WMI / psutil / nvidia-smi where possible.
 """
 
 from __future__ import annotations
@@ -43,9 +45,14 @@ class LHMSnapshot:
             if s.sensor_type.lower() != "temperature":
                 continue
             hw = s.hardware.lower()
-            name = s.name.lower()
-            if "cpu" in hw or "core" in name or "package" in name or "tdie" in name:
+            # Prefer hardware identity — "GPU Core" must not count as a CPU temp.
+            if any(k in hw for k in ("cpu", "amd", "intel", "ryzen", "core i", "core ultra")):
                 out.append(s)
+                continue
+            name = s.name.lower()
+            if "tdie" in name or "tctl" in name or name.startswith("cpu "):
+                if not any(k in hw for k in ("gpu", "nvidia", "radeon", "geforce", "arc")):
+                    out.append(s)
         return out
 
     def gpu_temps(self) -> list[SensorReading]:
@@ -54,16 +61,27 @@ class LHMSnapshot:
             if s.sensor_type.lower() != "temperature":
                 continue
             hw = s.hardware.lower()
-            if "gpu" in hw or "nvidia" in hw or "amd" in hw or "radeon" in hw:
+            if "gpu" in hw or "nvidia" in hw or "amd" in hw or "radeon" in hw or "geforce" in hw:
                 out.append(s)
         return out
 
-    def find(self, name_contains: str, sensor_type: str | None = None) -> SensorReading | None:
+    def find(
+        self,
+        name_contains: str,
+        sensor_type: str | None = None,
+        *,
+        hardware_contains: str | None = None,
+    ) -> SensorReading | None:
         key = name_contains.lower()
+        hw_key = hardware_contains.lower() if hardware_contains else None
         for s in self.sensors:
-            if key in s.name.lower():
-                if sensor_type is None or s.sensor_type.lower() == sensor_type.lower():
-                    return s
+            if key not in s.name.lower():
+                continue
+            if sensor_type is not None and s.sensor_type.lower() != sensor_type.lower():
+                continue
+            if hw_key is not None and hw_key not in s.hardware.lower():
+                continue
+            return s
         return None
 
 
@@ -105,11 +123,17 @@ def _get_computer() -> Any | None:
         from LibreHardwareMonitor.Hardware import Computer  # type: ignore
 
         c = Computer()
+        # Only categories SandCrab surfaces — fewer Update() walks = faster polls.
         c.IsCpuEnabled = True
         c.IsGpuEnabled = True
         c.IsMemoryEnabled = True
-        c.IsMotherboardEnabled = True
-        c.IsStorageEnabled = True
+        c.IsMotherboardEnabled = False
+        c.IsControllerEnabled = False
+        c.IsNetworkEnabled = False
+        c.IsStorageEnabled = False
+        c.IsBatteryEnabled = False
+        c.IsPsuEnabled = False
+        c.IsPowerMonitorEnabled = False
         c.Open()
         _computer = c
         logger.info("LibreHardwareMonitor opened via %s", dll)
@@ -118,6 +142,17 @@ def _get_computer() -> Any | None:
         logger.warning("LibreHardwareMonitor unavailable: %s", exc)
         _available = False
         return None
+
+
+def _hw_kind(name: str) -> str:
+    n = (name or "").lower()
+    if any(k in n for k in ("gpu", "nvidia", "geforce", "radeon", "arc ")):
+        return "gpu"
+    if any(k in n for k in ("cpu", "intel", "amd", "ryzen", "core i", "core ultra")):
+        return "cpu"
+    if "memory" in n or "ram" in n:
+        return "memory"
+    return "other"
 
 
 def _walk_hardware(hardware: Any, sensors: list[SensorReading], parent_name: str = "") -> None:
@@ -158,18 +193,34 @@ def _walk_hardware(hardware: Any, sensors: list[SensorReading], parent_name: str
 
 _last_snap: LHMSnapshot | None = None
 _last_snap_mono: float = 0.0
-# Reuse LHM walks within this window (ms of wall time via time.monotonic)
-_SNAP_MIN_INTERVAL_S = 1.25
+_last_snap_include: frozenset[str] = frozenset()
+# Reuse LHM walks within this window (CPU tab polls ~2.5s)
+_SNAP_MIN_INTERVAL_S = 2.0
 
 
-def snapshot(max_age_s: float | None = None) -> LHMSnapshot:
-    """Read sensors, optionally reusing a recent snapshot to cut overhead."""
-    global _last_snap, _last_snap_mono
+def snapshot(
+    max_age_s: float | None = None,
+    *,
+    include: set[str] | None = None,
+) -> LHMSnapshot:
+    """Read sensors, optionally reusing a recent snapshot to cut overhead.
+
+    include: optional subset of {"cpu", "gpu", "memory"} to update/walk.
+    Cache is only reused when the include set matches (or is a subset of) the
+    previous walk and the snapshot is still fresh.
+    """
+    global _last_snap, _last_snap_mono, _last_snap_include
     import time
 
+    wanted = frozenset(include or {"cpu", "gpu", "memory"})
     age_limit = _SNAP_MIN_INTERVAL_S if max_age_s is None else max_age_s
     now = time.monotonic()
-    if _last_snap is not None and (now - _last_snap_mono) < age_limit:
+    if (
+        _last_snap is not None
+        and _last_snap.available
+        and wanted <= _last_snap_include
+        and (now - _last_snap_mono) < age_limit
+    ):
         return _last_snap
 
     computer = _get_computer()
@@ -177,24 +228,33 @@ def snapshot(max_age_s: float | None = None) -> LHMSnapshot:
         snap = LHMSnapshot(available=False)
         _last_snap = snap
         _last_snap_mono = now
+        _last_snap_include = wanted
         return snap
     sensors: list[SensorReading] = []
     try:
         for hw in computer.Hardware:
+            kind = _hw_kind(str(getattr(hw, "Name", "") or ""))
+            if kind not in wanted and kind != "other":
+                continue
+            if kind == "other" and "memory" not in wanted:
+                continue
             _walk_hardware(hw, sensors)
     except Exception as exc:
         logger.warning("LHM snapshot failed: %s", exc)
         snap = LHMSnapshot(available=False)
         _last_snap = snap
         _last_snap_mono = now
+        _last_snap_include = wanted
         return snap
     snap = LHMSnapshot(sensors=sensors, available=True)
     _last_snap = snap
     _last_snap_mono = now
+    _last_snap_include = wanted
     return snap
 
 
 def invalidate_snapshot_cache() -> None:
-    global _last_snap, _last_snap_mono
+    global _last_snap, _last_snap_mono, _last_snap_include
     _last_snap = None
     _last_snap_mono = 0.0
+    _last_snap_include = frozenset()

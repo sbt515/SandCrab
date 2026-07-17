@@ -41,6 +41,10 @@ class ScoreReport:
         "Desk 73% CPU / 14% GPU / 10% SSD / 3% RAM · "
         "Work 54% CPU / 34% GPU / 7% RAM / 5% SSD"
     )
+    # local_linear = FAQ-weight blend of CSV Effective Speeds;
+    # pcbuilder_virtual = scraped Baseline Bench from PC Builder page
+    score_mode: str = "local_linear"
+    pcbuilder_url: str = ""
 
 
 class SystemScorer:
@@ -90,16 +94,45 @@ class SystemScorer:
         ]
 
         values = {"cpu": cpu_s, "gpu": gpu_s, "ram": ram_s, "ssd": sto_s}
+        # Local FAQ-weight blend (component Effective Speeds). Matches the published
+        # weight table but NOT always the website Virtual Benchmarks numbers.
         gaming = composite(WEIGHTS["gaming"], values)
         desktop = composite(WEIGHTS["desktop"], values)
         workstation = composite(WEIGHTS["workstation"], values)
-        # Overall: balanced blend of the three UBM roles
+        score_mode = "local_linear"
+        pcbuilder_url = ""
+
+        extra = extra or {}
+        # Prefer authoritative PC Builder Virtual Benchmarks when provided
+        vb = extra.get("virtual_benchmarks")
+        if isinstance(vb, dict):
+            try:
+                gaming = float(vb["gaming"])
+                desktop = float(vb["desktop"])
+                workstation = float(vb["workstation"])
+                score_mode = "pcbuilder_virtual"
+                pcbuilder_url = str(extra.get("pcbuilder_url") or "")
+            except (KeyError, TypeError, ValueError):
+                pass
+
+        # Overall: balanced blend of the three UBM roles (SandCrab-only rollup)
         overall = 0.45 * gaming + 0.30 * desktop + 0.25 * workstation
 
         bits = [
-            "Scores use UserBenchmark Effective Speed indices from official developer CSVs.",
-            "DCPU/WCPU approximated with overall CPU Effective Speed (CSV has one CPU index).",
+            "Component bars use UserBenchmark Effective Speed from official developer CSVs.",
         ]
+        if score_mode == "pcbuilder_virtual":
+            bits.append(
+                "Game / Desk / Work % match UserBenchmark PC Builder Virtual Benchmarks "
+                "(scraped from the same deep-link as Open PC Builder)."
+            )
+        else:
+            bits.append(
+                "Game / Desk / Work % are a local FAQ-weight blend of CSV Effective Speeds. "
+                "The website Virtual Benchmarks use a separate server model (DCPU/WCPU etc.) "
+                "and may differ — use Open PC Builder for exact site numbers, or wait for "
+                "network resolve to pull Virtual Benchmarks."
+            )
         if not cpu_part:
             bits.append(f"CPU not found in UBM CSV — estimated Effective Speed ({cpu_s:.1f}%).")
         if not gpu_part:
@@ -125,6 +158,8 @@ class SystemScorer:
             workstation_class=classify(workstation),
             components=comps,
             summary_bits=bits,
+            score_mode=score_mode,
+            pcbuilder_url=pcbuilder_url,
             inventory={
                 "cpu": cpu_name,
                 "gpu": gpu_name,
@@ -147,7 +182,7 @@ class SystemScorer:
                     "ram": ram_part.display_name if ram_part else None,
                     "storage": sto_part.display_name if sto_part else None,
                 },
-                **(extra or {}),
+                **{k: v for k, v in extra.items() if k not in ("virtual_benchmarks", "pcbuilder_url")},
             },
         )
 
