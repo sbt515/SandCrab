@@ -8,10 +8,11 @@ SandCrab brings Core Temp–style CPU monitoring, GPU-Z–style graphics info, C
 
 | Tab | What you get |
 |-----|----------------|
+| **Summary** | Windows About–style overview: RAM / CPU / GPU / storage cards, device specs (Device ID, Product ID, system type…), Windows edition/build, plus motherboard, BIOS, and memory modules |
 | **CPU** | Model, cores/threads, platform/socket, frequency, VID, CPUID, lithography, TDP, package power, Tj.Max, per-core load %, temps (min/max/current) |
 | **GPU** | Name, vendor, device IDs, driver/VBIOS, VRAM, clocks, temps, power, load, fan, PCIe, CUDA/shader specs |
 | **Storage** | Drive inventory + SEQ1M Q8T1 / Q1T1 and RND4K Q32T1 / Q1T1 read/write benchmarks |
-| **Summary** | Component inventory, composite scores (Overall / Gaming / Desktop / Workstation), cheap · average · expensive upgrades per part |
+| **Benchmark** | UserBenchmark Effective Speed bars, composite scores (Overall / Gaming / Desktop / Workstation), cheap · average · expensive upgrades per part |
 
 ## Requirements
 
@@ -128,7 +129,7 @@ python scripts/update_userbenchmark_data.py --force   # always download
 python scripts/update_userbenchmark_data.py --days 3  # custom max age
 ```
 
-Or use **Update UBM data** on the Summary tab (always forces a re-download).
+Or use **Update UBM data** on the Benchmark tab (always forces a re-download).
 
 Upgrade picks: **cheap / average / expensive** per part, ranked by **UBM Effective Speed gain per dollar** (prices from `data/parts_database.json` estimates — verify before buying).
 

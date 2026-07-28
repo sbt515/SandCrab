@@ -501,27 +501,27 @@ CPU,,AMD,Ryzen 7 5800U,499,68,1948,https://cpu.userbenchmark.com/SpeedTest/14330
 CPU,,Intel,Core i7-4960HQ,500,68,314,https://cpu.userbenchmark.com/SpeedTest/9629/IntelR-CoreTM-i7-4960HQ-CPU---260GHz
 CPU,BX80646I54670K,Intel,Core i5-4670K,501,68,128482,https://cpu.userbenchmark.com/Intel-Core-i5-4670K/Rating/1538
 CPU,,Intel,Xeon E31220,502,67.9,2507,https://cpu.userbenchmark.com/SpeedTest/6171/IntelR-XeonR-CPU-E31220---310GHz
-CPU,X1E84100,Snapdragon,X Elite 84100,503,67.8,22,https://cpu.userbenchmark.com/SpeedTest/2322028/SnapdragonR-X-Elite---X1E84100---QualcommR-OryonTM-CPU
-CPU,,AMD,Ryzen 9 4900U,504,67.8,1,https://cpu.userbenchmark.com/SpeedTest/1097507/AMD-Ryzen-9-4900U-with-Radeon-Graphics
-CPU,,Intel,Xeon X3460,505,67.7,780,https://cpu.userbenchmark.com/SpeedTest/3739/IntelR-XeonR-CPU-----------X3460----280GHz
-CPU,,Intel,Core i7 960,506,67.6,16233,https://cpu.userbenchmark.com/SpeedTest/778/IntelR-CoreTM-i7-CPU---------960----320GHz
-CPU,BX80647I74900MQ,Intel,Core i7-4900MQ,507,67.6,5651,https://cpu.userbenchmark.com/Intel-Core-i7-4900MQ/Rating/1994
-CPU,BX80637I53570K,Intel,Core i5-3570K,508,67.6,185516,https://cpu.userbenchmark.com/Intel-Core-i5-3570K/Rating/1316
-CPU,BX80662I56600,Intel,Core i5-6600,509,67.6,80688,https://cpu.userbenchmark.com/Intel-Core-i5-6600/Rating/3514
-CPU,,Intel,Xeon L5639,510,67.5,87,https://cpu.userbenchmark.com/SpeedTest/5958/IntelR-XeonR-CPU-----------L5639----213GHz
-CPU,BX80621E52670,Intel,Xeon E5-2670,511,67.3,4803,https://cpu.userbenchmark.com/SpeedTest/18501/IntelR-XeonR-CPU-E5-2670-0---260GHz
-CPU,,Intel,Core i7-4910MQ,512,67.3,6703,https://cpu.userbenchmark.com/SpeedTest/9700/IntelR-CoreTM-i7-4910MQ-CPU---290GHz
-CPU,,Intel,Core i5-4590S,513,67.1,11598,https://cpu.userbenchmark.com/SpeedTest/13459/IntelR-CoreTM-i5-4590S-CPU---300GHz
-CPU,,Intel,Core i7-1185G7,514,67.1,9588,https://cpu.userbenchmark.com/SpeedTest/1268967/11th-Gen-IntelR-CoreTM-i7-1185G7---300GHz
-CPU,BX80623I72600,Intel,Core i7-2600,515,67.1,185630,https://cpu.userbenchmark.com/Intel-Core-i7-2600/Rating/620
-CPU,BX80646I54690,Intel,Core i5-4690,516,67.1,73695,https://cpu.userbenchmark.com/Intel-Core-i5-4690/Rating/2311
-CPU,,Intel,Xeon E5-2670 v2,517,67,831,https://cpu.userbenchmark.com/SpeedTest/18414/IntelR-XeonR-CPU-E5-2670-v2---250GHz
-CPU,,AMD,Ryzen 7 5700U,518,67,6833,https://cpu.userbenchmark.com/SpeedTest/1482042/AMD-Ryzen-7-5700U-with-Radeon-Graphics
-CPU,,Intel,Xeon W3565,519,67,7121,https://cpu.userbenchmark.com/SpeedTest/6324/IntelR-XeonR-CPU-----------W3565----320GHz
-CPU,,Intel,Core i7-2600S,520,67,3026,https://cpu.userbenchmark.com/SpeedTest/6489/IntelR-CoreTM-i7-2600S-CPU---280GHz
-CPU,BX80677I37300T,Intel,Core i3-7300T,521,66.8,75,https://cpu.userbenchmark.com/SpeedTest/230231/IntelR-CoreTM-i3-7300T-CPU---350GHz
-CPU,BX80677I57500,Intel,Core i5-7500,522,66.8,149467,https://cpu.userbenchmark.com/Intel-Core-i5-7500/Rating/3648
-CPU,BX80677G4620,Intel,Pentium G4620,523,66.7,3147,https://cpu.userbenchmark.com/Intel-Pentium-G4620/Rating/3895
+CPU,,AMD,Ryzen 9 4900U,503,67.8,1,https://cpu.userbenchmark.com/SpeedTest/1097507/AMD-Ryzen-9-4900U-with-Radeon-Graphics
+CPU,,Intel,Xeon X3460,504,67.7,780,https://cpu.userbenchmark.com/SpeedTest/3739/IntelR-XeonR-CPU-----------X3460----280GHz
+CPU,,Intel,Core i7 960,505,67.6,16233,https://cpu.userbenchmark.com/SpeedTest/778/IntelR-CoreTM-i7-CPU---------960----320GHz
+CPU,BX80647I74900MQ,Intel,Core i7-4900MQ,506,67.6,5651,https://cpu.userbenchmark.com/Intel-Core-i7-4900MQ/Rating/1994
+CPU,BX80637I53570K,Intel,Core i5-3570K,507,67.6,185516,https://cpu.userbenchmark.com/Intel-Core-i5-3570K/Rating/1316
+CPU,BX80662I56600,Intel,Core i5-6600,508,67.6,80688,https://cpu.userbenchmark.com/Intel-Core-i5-6600/Rating/3514
+CPU,,Intel,Xeon L5639,509,67.5,87,https://cpu.userbenchmark.com/SpeedTest/5958/IntelR-XeonR-CPU-----------L5639----213GHz
+CPU,BX80621E52670,Intel,Xeon E5-2670,510,67.3,4803,https://cpu.userbenchmark.com/SpeedTest/18501/IntelR-XeonR-CPU-E5-2670-0---260GHz
+CPU,,Intel,Core i7-4910MQ,511,67.3,6703,https://cpu.userbenchmark.com/SpeedTest/9700/IntelR-CoreTM-i7-4910MQ-CPU---290GHz
+CPU,,Intel,Core i5-4590S,512,67.1,11598,https://cpu.userbenchmark.com/SpeedTest/13459/IntelR-CoreTM-i5-4590S-CPU---300GHz
+CPU,,Intel,Core i7-1185G7,513,67.1,9588,https://cpu.userbenchmark.com/SpeedTest/1268967/11th-Gen-IntelR-CoreTM-i7-1185G7---300GHz
+CPU,BX80623I72600,Intel,Core i7-2600,514,67.1,185630,https://cpu.userbenchmark.com/Intel-Core-i7-2600/Rating/620
+CPU,BX80646I54690,Intel,Core i5-4690,515,67.1,73695,https://cpu.userbenchmark.com/Intel-Core-i5-4690/Rating/2311
+CPU,,Intel,Xeon E5-2670 v2,516,67,831,https://cpu.userbenchmark.com/SpeedTest/18414/IntelR-XeonR-CPU-E5-2670-v2---250GHz
+CPU,,AMD,Ryzen 7 5700U,517,67,6833,https://cpu.userbenchmark.com/SpeedTest/1482042/AMD-Ryzen-7-5700U-with-Radeon-Graphics
+CPU,,Intel,Xeon W3565,518,67,7121,https://cpu.userbenchmark.com/SpeedTest/6324/IntelR-XeonR-CPU-----------W3565----320GHz
+CPU,,Intel,Core i7-2600S,519,67,3026,https://cpu.userbenchmark.com/SpeedTest/6489/IntelR-CoreTM-i7-2600S-CPU---280GHz
+CPU,BX80677I37300T,Intel,Core i3-7300T,520,66.8,75,https://cpu.userbenchmark.com/SpeedTest/230231/IntelR-CoreTM-i3-7300T-CPU---350GHz
+CPU,BX80677I57500,Intel,Core i5-7500,521,66.8,149467,https://cpu.userbenchmark.com/Intel-Core-i5-7500/Rating/3648
+CPU,BX80677G4620,Intel,Pentium G4620,522,66.7,3147,https://cpu.userbenchmark.com/Intel-Pentium-G4620/Rating/3895
+CPU,X1E84100,Snapdragon,X Elite 84100,523,66.7,24,https://cpu.userbenchmark.com/SpeedTest/2322028/SnapdragonR-X-Elite---X1E84100---QualcommR-OryonTM-CPU
 CPU,BX80662I36300,Intel,Core i3-6300,524,66.7,3672,https://cpu.userbenchmark.com/Intel-Core-i3-6300/Rating/3536
 CPU,,Intel,Core i5-4670,525,66.5,49019,https://cpu.userbenchmark.com/SpeedTest/630/IntelR-CoreTM-i5-4670-CPU---340GHz
 CPU,YD150XBBAEBOX,AMD,Ryzen 5 1500X,526,66.4,70038,https://cpu.userbenchmark.com/AMD-Ryzen-5-1500X/Rating/3921

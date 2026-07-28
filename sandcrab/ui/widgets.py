@@ -51,18 +51,61 @@ class Card(ctk.CTkFrame):
 
 
 class KeyValueGrid(ctk.CTkFrame):
-    """Key/value grid that creates rows once, then updates values in place."""
+    """Key/value grid that creates rows once, then updates values in place.
 
-    def __init__(self, master, columns: int = 2, **kwargs):
+    When ``wrap`` is True (default), value labels word-wrap to the available
+    width so long fields (e.g. multi-drive Storage) stay inside the window.
+    """
+
+    def __init__(
+        self,
+        master,
+        columns: int = 2,
+        wrap: bool = True,
+        key_min_width: int = 130,
+        **kwargs,
+    ):
         kwargs.setdefault("fg_color", "transparent")
         super().__init__(master, **kwargs)
         self.columns = columns
+        self.wrap = wrap
+        self.key_min_width = key_min_width
+        self._wraplength = 520
         for i in range(columns * 2):
-            self.grid_columnconfigure(i, weight=1 if i % 2 == 1 else 0)
+            # Keys fixed-ish width; values expand and wrap
+            if i % 2 == 0:
+                self.grid_columnconfigure(i, weight=0, minsize=key_min_width)
+            else:
+                self.grid_columnconfigure(i, weight=1)
         self._items: dict[str, ctk.CTkLabel] = {}
         self._key_labels: dict[str, ctk.CTkLabel] = {}
         self._order: list[str] = []
         self._values: dict[str, str] = {}
+        if wrap:
+            self.bind("<Configure>", self._on_configure, add="+")
+
+    def _on_configure(self, event=None) -> None:
+        if not self.wrap or not self._items:
+            return
+        try:
+            w = int(self.winfo_width())
+        except Exception:
+            return
+        if w <= 1:
+            return
+        # Available width for value column(s): total − key columns − padding
+        key_cols = self.columns
+        usable = max(160, w - (self.key_min_width * key_cols) - (24 * self.columns))
+        if self.columns > 1:
+            usable = max(120, usable // self.columns)
+        if abs(usable - self._wraplength) < 12:
+            return
+        self._wraplength = usable
+        for lbl in self._items.values():
+            try:
+                lbl.configure(wraplength=usable)
+            except Exception:
+                pass
 
     def set_rows(self, pairs: list[tuple[str, str]], force_rebuild: bool = False) -> None:
         keys = [k for k, _ in pairs]
@@ -86,21 +129,29 @@ class KeyValueGrid(ctk.CTkFrame):
                 text=key,
                 font=T.FONTS["small"],
                 text_color=T.TEXT_MUTED,
-                anchor="w",
+                anchor="nw",
+                width=self.key_min_width,
             )
-            kl.grid(row=r, column=c, sticky="w", padx=(8, 4), pady=3)
-            lbl = ctk.CTkLabel(
-                self,
-                text=val,
-                font=T.FONTS["body"],
-                text_color=T.TEXT,
-                anchor="w",
-            )
-            lbl.grid(row=r, column=c + 1, sticky="ew", padx=(0, 12), pady=3)
+            kl.grid(row=r, column=c, sticky="nw", padx=(8, 4), pady=4)
+            lbl_kwargs: dict = {
+                "text": val,
+                "font": T.FONTS["body"],
+                "text_color": T.TEXT,
+                "anchor": "nw",
+                "justify": "left",
+            }
+            if self.wrap:
+                lbl_kwargs["wraplength"] = self._wraplength
+            lbl = ctk.CTkLabel(self, **lbl_kwargs)
+            lbl.grid(row=r, column=c + 1, sticky="ew", padx=(0, 12), pady=4)
             self._key_labels[key] = kl
             self._items[key] = lbl
             self._order.append(key)
             self._values[key] = val
+
+        # Recompute wrap once laid out
+        if self.wrap:
+            self.after(50, self._on_configure)
 
     def update_value(self, key: str, val: str) -> bool:
         if key not in self._items:
@@ -108,7 +159,10 @@ class KeyValueGrid(ctk.CTkFrame):
         if self._values.get(key) == val:
             return False
         self._values[key] = val
-        self._items[key].configure(text=val)
+        cfg: dict = {"text": val}
+        if self.wrap:
+            cfg["wraplength"] = self._wraplength
+        self._items[key].configure(**cfg)
         return True
 
     def update_values(self, mapping: dict[str, str]) -> None:

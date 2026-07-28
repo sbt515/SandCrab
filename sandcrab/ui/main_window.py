@@ -17,6 +17,7 @@ from sandcrab.collectors.cpu import CPUCollector
 from sandcrab.collectors.gpu import GPUCollector
 from sandcrab.collectors.storage import StorageCollector
 from sandcrab.collectors.system import SystemCollector
+from sandcrab.ui.benchmark_tab import BenchmarkTab
 from sandcrab.ui.cpu_tab import CPUTab
 from sandcrab.ui.gpu_tab import GPUTab
 from sandcrab.ui.storage_tab import StorageTab
@@ -30,7 +31,8 @@ POLL_MS = {
     "CPU": 2500,
     "GPU": 2000,
     "Storage": 8000,
-    "Summary": 10000,
+    "Summary": 8000,
+    "Benchmark": 10000,
 }
 DEFAULT_POLL_MS = 3000
 UI_PUMP_MS = 100  # how often UI checks for finished sensor work
@@ -54,9 +56,9 @@ class SandCrabApp(ctk.CTk):
         self._busy = False
         self._latest: dict[str, Any] = {}
         self._last_status = ""
-        self._summary_dirty = True
-        self._force_summary = False
-        self._last_summary_mono = 0.0
+        self._benchmark_dirty = True
+        self._force_benchmark = False
+        self._last_benchmark_mono = 0.0
         self._next_poll_mono = 0.0
         self._job_q: queue.Queue = queue.Queue(maxsize=2)
         self._result_q: queue.Queue = queue.Queue()
@@ -99,7 +101,7 @@ class SandCrabApp(ctk.CTk):
 
         def work() -> None:
             try:
-                db = self.summary_tab.scorer.db
+                db = self.benchmark_tab.scorer.db
                 result = db.ensure_fresh(max_age_days=DEFAULT_MAX_AGE_DAYS, force=False)
                 if not self._stop.is_set():
                     self._result_q.put(({"_ubm_refresh": result}, None))
@@ -128,9 +130,9 @@ class SandCrabApp(ctk.CTk):
             logger.info("UBM data: %s", reason)
             return
         if action == "downloaded":
-            # Advisor shares the same db instance; mark summary to rescore with new ranks
-            self._summary_dirty = True
-            self._last_summary_mono = 0.0
+            # Advisor shares the same db instance; mark benchmark to rescore with new ranks
+            self._benchmark_dirty = True
+            self._last_benchmark_mono = 0.0
             counts = result.get("counts") or {}
             msg = (
                 f"UBM parts DB updated  ·  "
@@ -194,33 +196,42 @@ class SandCrabApp(ctk.CTk):
         )
         self.tabview.pack(fill="both", expand=True, padx=12, pady=(8, 12))
 
-        for name in ("CPU", "GPU", "Storage", "Summary"):
+        for name in ("Summary", "CPU", "GPU", "Storage", "Benchmark"):
             self.tabview.add(name)
 
+        sum_host = self.tabview.tab("Summary")
         cpu_host = self.tabview.tab("CPU")
         gpu_host = self.tabview.tab("GPU")
         sto_host = self.tabview.tab("Storage")
-        sum_host = self.tabview.tab("Summary")
-        for host in (cpu_host, gpu_host, sto_host, sum_host):
+        ben_host = self.tabview.tab("Benchmark")
+        for host in (sum_host, cpu_host, gpu_host, sto_host, ben_host):
             host.grid_columnconfigure(0, weight=1)
             host.grid_rowconfigure(0, weight=1)
             host.configure(fg_color=T.BG_DARK)
 
+        self.summary_tab = SummaryTab(sum_host)
+        self.summary_tab.grid(row=0, column=0, sticky="nsew")
         self.cpu_tab = CPUTab(cpu_host, self.cpu_c)
         self.cpu_tab.grid(row=0, column=0, sticky="nsew")
         self.gpu_tab = GPUTab(gpu_host, self.gpu_c)
         self.gpu_tab.grid(row=0, column=0, sticky="nsew")
         self.storage_tab = StorageTab(sto_host, self.storage_c)
         self.storage_tab.grid(row=0, column=0, sticky="nsew")
-        self.summary_tab = SummaryTab(sum_host)
-        self.summary_tab.grid(row=0, column=0, sticky="nsew")
-        self.summary_tab.set_recalc_callback(self._force_summary)
+        self.benchmark_tab = BenchmarkTab(ben_host)
+        self.benchmark_tab.grid(row=0, column=0, sticky="nsew")
+        self.benchmark_tab.set_recalc_callback(self._force_benchmark_refresh)
+
+        # Open on Summary (first tab)
+        try:
+            self.tabview.set("Summary")
+        except Exception:
+            pass
 
     def _active_tab(self) -> str:
         try:
-            return self.tabview.get() or "CPU"
+            return self.tabview.get() or "Summary"
         except Exception:
-            return "CPU"
+            return "Summary"
 
     def _poll_ms(self) -> int:
         return POLL_MS.get(self._active_tab(), DEFAULT_POLL_MS)
@@ -229,9 +240,9 @@ class SandCrabApp(ctk.CTk):
         # Pull fresh data soon after switching tabs
         self._next_poll_mono = 0.0
 
-    def _force_summary(self) -> None:
-        self._force_summary = True
-        self._summary_dirty = True
+    def _force_benchmark_refresh(self) -> None:
+        self._force_benchmark = True
+        self._benchmark_dirty = True
         self._next_poll_mono = 0.0
 
     def _ui_pump(self) -> None:
@@ -255,9 +266,9 @@ class SandCrabApp(ctk.CTk):
 
     def _submit_job(self) -> None:
         tab = self._active_tab()
-        force = self._force_summary
-        self._force_summary = False
-        job = {"tab": tab, "force_summary": force, "poll_count": self._poll_count}
+        force = self._force_benchmark
+        self._force_benchmark = False
+        job = {"tab": tab, "force_benchmark": force, "poll_count": self._poll_count}
         try:
             # Keep queue short — discard backlog
             while self._job_q.qsize() > 0:
@@ -292,8 +303,8 @@ class SandCrabApp(ctk.CTk):
             self._result_q.put((data, err))
 
     def _collect(self, job: dict[str, Any]) -> dict[str, Any]:
-        tab = job.get("tab") or "CPU"
-        force = bool(job.get("force_summary"))
+        tab = job.get("tab") or "Summary"
+        force = bool(job.get("force_benchmark"))
         poll_count = int(job.get("poll_count") or 0)
         data: dict[str, Any] = {}
 
@@ -311,6 +322,11 @@ class SandCrabApp(ctk.CTk):
             if force or poll_count % 2 == 0:
                 data["drives"] = self.storage_c.list_drives()
         elif tab == "Summary":
+            data["cpu"] = self.cpu_c.sample(include_sensors=False, light=True)
+            data["gpu"] = self.gpu_c.sample(light=True, include_sensors=False)
+            data["system"] = self.system_c.sample()
+            data["drives"] = self.storage_c.list_drives()
+        elif tab == "Benchmark":
             # Scoring uses static identity + UBM CSVs — skip full LHM walks here.
             data["cpu"] = self.cpu_c.sample(include_sensors=False, light=True)
             data["gpu"] = self.gpu_c.sample(light=True, include_sensors=False)
@@ -358,20 +374,32 @@ class SandCrabApp(ctk.CTk):
             self._poll_count += 1
 
             now = time.monotonic()
-            force = bool(job.get("force_summary"))
-            run_summary = force or tab == "Summary"
-            if run_summary and not force and self.summary_tab._last_report is not None:
-                if (now - self._last_summary_mono) < 15.0:
-                    run_summary = False
-            if run_summary and all(k in self._latest for k in ("cpu", "gpu", "system", "drives")):
+            force = bool(job.get("force_benchmark"))
+            have = all(k in self._latest for k in ("cpu", "gpu", "system", "drives"))
+
+            # Summary tab — lightweight overview refresh
+            if have and (tab == "Summary" or not self.summary_tab._ready):
                 self.summary_tab.refresh(
                     self._latest["cpu"],
                     self._latest["gpu"],
                     self._latest["system"],
                     self._latest["drives"],
                 )
-                self._last_summary_mono = now
-                self._summary_dirty = False
+
+            # Benchmark tab — scoring / upgrades (throttled unless forced)
+            run_benchmark = force or tab == "Benchmark"
+            if run_benchmark and not force and self.benchmark_tab._last_report is not None:
+                if (now - self._last_benchmark_mono) < 15.0:
+                    run_benchmark = False
+            if run_benchmark and have:
+                self.benchmark_tab.refresh(
+                    self._latest["cpu"],
+                    self._latest["gpu"],
+                    self._latest["system"],
+                    self._latest["drives"],
+                )
+                self._last_benchmark_mono = now
+                self._benchmark_dirty = False
 
             cpu = self._latest.get("cpu")
             gpu = self._latest.get("gpu")

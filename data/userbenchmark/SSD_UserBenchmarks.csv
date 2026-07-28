@@ -26,7 +26,7 @@ SSD,WDS400T2X0E,WD,Black SN850X M.2 4TB,16,503,18165,https://ssd.userbenchmark.c
 SSD,WDS800T2X0E,WD,Black SN850X M.2 8TB,17,501,804,https://ssd.userbenchmark.com/SpeedTest/2354098/WD-BLACK-SN850X-8000GB
 SSD,CT1000T700SSD3,Crucial,T700 M.2 1TB,18,491,6037,https://ssd.userbenchmark.com/Crucial-T700-M2-1TB/Rating/4163
 SSD,CT1000T700SSD5,Crucial,T700 M.2 1TB,18,491,6037,https://ssd.userbenchmark.com/Crucial-T700-M2-1TB/Rating/4163
-SSD,LNM109P001T,Lexar,NM1090 Pro M.2 1TB,19,468,246,https://ssd.userbenchmark.com/SpeedTest/2407660/Lexar-SSD-NM1090-PRO-1TB
+SSD,LNM109P001T,Lexar,NM1090 Pro M.2 1TB,19,459,357,https://ssd.userbenchmark.com/SpeedTest/2407660/Lexar-SSD-NM1090-PRO-1TB
 SSD,WDS200T2X0E,WD,Black SN850X M.2 2TB,20,456,77193,https://ssd.userbenchmark.com/WD-Black-SN850X-M2-2TB/Rating/4158
 SSD,MZ-V9P4T0BW,Samsung,990 Pro M.2 4TB,21,417,36755,https://ssd.userbenchmark.com/Samsung-990-Pro-M2-4TB/Rating/4162
 SSD,MZ-V9P4T0B/AM,Samsung,990 Pro M.2 4TB,21,417,36755,https://ssd.userbenchmark.com/Samsung-990-Pro-M2-4TB/Rating/4162
@@ -925,10 +925,10 @@ SSD,,Samsung,MZMPC128HBFU-000L1 128GB,862,56,1498,https://ssd.userbenchmark.com/
 SSD,,Samsung,PM830 64GB,863,56,23,https://ssd.userbenchmark.com/SpeedTest/3969/SAMSUNG-SSD-PM83
 SSD,C400-MTFDDAK128MAM,Micron,C400 RealSSD 128GB,864,55.8,11312,https://ssd.userbenchmark.com/SpeedTest/4661/C400-MTFDDAK128MAM
 SSD,,Kingston,SVP100S296G 96GB,865,55.7,12,https://ssd.userbenchmark.com/SpeedTest/2336/KINGSTON-SVP100S296G
-SSD,CSSD-F60GBLS,Corsair,Force LS 60GB,866,55.5,3190,https://ssd.userbenchmark.com/SpeedTest/4499/Corsair-Force-LS-SSD
-SSD,C400-MTFDDAK256MAM,Micron,C400 RealSSD 256GB,867,55.4,11652,https://ssd.userbenchmark.com/SpeedTest/5949/C400-MTFDDAK256MAM
-SSD,MZMTE128HMGR-00000,Samsung,PM851 mSATA 128GB,868,55.4,2513,https://ssd.userbenchmark.com/SpeedTest/13404/SAMSUNG-MZMTE128HMGR-000
-SSD,MKNSSDCR480GB-DX,Mushkin,Chronos Deluxe 480GB,869,55.3,114,https://ssd.userbenchmark.com/SpeedTest/7111/MKNSSDCR480GB-DX
+SSD,MKNSSDCR480GB-DX,Mushkin,Chronos Deluxe 480GB,866,55.5,144,https://ssd.userbenchmark.com/SpeedTest/7111/MKNSSDCR480GB-DX
+SSD,CSSD-F60GBLS,Corsair,Force LS 60GB,867,55.5,3190,https://ssd.userbenchmark.com/SpeedTest/4499/Corsair-Force-LS-SSD
+SSD,C400-MTFDDAK256MAM,Micron,C400 RealSSD 256GB,868,55.4,11652,https://ssd.userbenchmark.com/SpeedTest/5949/C400-MTFDDAK256MAM
+SSD,MZMTE128HMGR-00000,Samsung,PM851 mSATA 128GB,869,55.4,2513,https://ssd.userbenchmark.com/SpeedTest/13404/SAMSUNG-MZMTE128HMGR-000
 SSD,TS128GMSA340,Transcend,MSA340 mSATA 128GB,870,55.2,27,https://ssd.userbenchmark.com/SpeedTest/20186/TS128GMSA340
 SSD,,Samsung,MZ7TD128HAFV-000L1 128GB,871,55.2,4607,https://ssd.userbenchmark.com/SpeedTest/2753/SAMSUNG-MZ7TD128HAFV-000L1
 SSD,SV310S37A/960G,Kingston,SSDNow V310 960GB,872,55.1,196,https://ssd.userbenchmark.com/SpeedTest/15065/KINGSTON-SV310S37A960G
