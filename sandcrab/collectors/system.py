@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import logging
 import platform
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 import psutil
+
+from .ram_ident import (
+    decode_jedec_manufacturer,
+    identify_ram_kit,
+    rated_speed_mhz as ram_rated_speed_mhz,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +26,11 @@ class MemoryInfo:
     available_gb: float = 0.0
     percent: float = 0.0
     speed_mhz: int | None = None
+    rated_speed_mhz: int | None = None
     modules: list[dict[str, Any]] = field(default_factory=list)
     form_factor: str = "—"
     type: str = "—"
+    product_name: str = "—"
 
 
 @dataclass
@@ -30,6 +39,8 @@ class SystemInfo:
     os_version: str = "—"
     hostname: str = "—"
     motherboard: str = "—"
+    motherboard_display: str = "—"
+    motherboard_product: str = "—"
     bios: str = "—"
     manufacturer: str = "—"
     model: str = "—"
@@ -66,13 +77,26 @@ class SystemCollector:
             with com_initialized():
                 c = wmi.WMI()
                 for b in c.Win32_BaseBoard():
-                    info.motherboard = f"{(b.Manufacturer or '').strip()} {(b.Product or '').strip()}".strip()
-                    info.manufacturer = (b.Manufacturer or "").strip() or info.manufacturer
+                    raw_mfr = (b.Manufacturer or "").strip()
+                    raw_prod = (b.Product or "").strip()
+                    info.motherboard = f"{raw_mfr} {raw_prod}".strip()
+                    info.manufacturer = raw_mfr or info.manufacturer
+                    info.motherboard_product = _board_product_code(raw_prod)
+                    info.motherboard_display = pretty_motherboard(raw_mfr, raw_prod)
                     break
                 for cs in c.Win32_ComputerSystem():
                     info.model = (cs.Model or "").strip()
                     if cs.Manufacturer:
                         info.manufacturer = (cs.Manufacturer or "").strip()
+                    if not info.motherboard_product or info.motherboard_product == "—":
+                        info.motherboard_product = _board_product_code(info.model) or info.model
+                    if (
+                        not info.motherboard_display
+                        or info.motherboard_display == "—"
+                    ) and info.motherboard:
+                        info.motherboard_display = pretty_motherboard(
+                            info.manufacturer, info.model
+                        )
                     sys_type = getattr(cs, "SystemType", None)
                     if sys_type:
                         # e.g. "x64-based PC" — expand to Windows About phrasing below
@@ -119,19 +143,26 @@ class SystemCollector:
                 for m in c.Win32_PhysicalMemory():
                     cap = int(m.Capacity or 0) / (1024**3)
                     speed = int(m.Speed or 0) or None
-                    if speed:
+                    configured = int(getattr(m, "ConfiguredClockSpeed", 0) or 0) or None
+                    if configured:
+                        speeds.append(configured)
+                    elif speed:
                         speeds.append(speed)
                     smbios = getattr(m, "SMBIOSMemoryType", None)
                     mem_type = _smbios_mem_type(smbios)
                     if mem_type != "—":
                         types.add(mem_type)
+                    raw_mfr = (m.Manufacturer or "").strip()
                     modules.append(
                         {
                             "capacity_gb": round(cap, 2),
-                            "speed_mhz": speed,
-                            "manufacturer": (m.Manufacturer or "").strip(),
+                            "speed_mhz": configured or speed,
+                            "jedec_speed_mhz": speed,
+                            "manufacturer": decode_jedec_manufacturer(raw_mfr) or raw_mfr,
+                            "manufacturer_id": raw_mfr,
                             "part_number": (m.PartNumber or "").strip(),
-                            "bank": (m.BankLabel or "").strip(),
+                            "bank": (m.BankLabel or "").strip()
+                            or (getattr(m, "DeviceLocator", None) or "").strip(),
                             "form_factor": _form_factor(getattr(m, "FormFactor", None)),
                             "type": mem_type,
                         }
@@ -143,6 +174,10 @@ class SystemCollector:
                     info.memory.type = "/".join(sorted(types))
                 if modules:
                     info.memory.form_factor = modules[0].get("form_factor") or "—"
+                    info.memory.rated_speed_mhz = ram_rated_speed_mhz(modules)
+                    info.memory.product_name = identify_ram_kit(
+                        modules, info.memory.type, info.memory.speed_mhz
+                    )
         except Exception as exc:
             logger.warning("System WMI failed: %s", exc)
 
@@ -173,6 +208,8 @@ class SystemCollector:
             os_version=base.os_version,
             hostname=base.hostname,
             motherboard=base.motherboard,
+            motherboard_display=base.motherboard_display,
+            motherboard_product=base.motherboard_product,
             bios=base.bios,
             manufacturer=base.manufacturer,
             model=base.model,
@@ -187,9 +224,11 @@ class SystemCollector:
             os_build=base.os_build,
             memory=MemoryInfo(
                 speed_mhz=base.memory.speed_mhz,
+                rated_speed_mhz=base.memory.rated_speed_mhz,
                 modules=list(base.memory.modules),
                 form_factor=base.memory.form_factor,
                 type=base.memory.type,
+                product_name=base.memory.product_name,
             ),
         )
         vm = psutil.virtual_memory()
@@ -334,3 +373,79 @@ def _form_factor(code: Any) -> str:
         return mapping.get(int(code), str(code))
     except Exception:
         return "—"
+
+
+_BOARD_MFR_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"micro-star|\bmsi\b", re.I), "MSI"),
+    (re.compile(r"asustek|\basus\b", re.I), "ASUS"),
+    (re.compile(r"gigabyte", re.I), "Gigabyte"),
+    (re.compile(r"asrock", re.I), "ASRock"),
+    (re.compile(r"biostar", re.I), "Biostar"),
+    (re.compile(r"evga", re.I), "EVGA"),
+    (re.compile(r"nzxt", re.I), "NZXT"),
+    (re.compile(r"supermicro", re.I), "Supermicro"),
+    (re.compile(r"hewlett-packard|\bhp\b", re.I), "HP"),
+    (re.compile(r"\bdell\b", re.I), "Dell"),
+    (re.compile(r"lenovo", re.I), "Lenovo"),
+    (re.compile(r"acer", re.I), "Acer"),
+    (re.compile(r"microsoft", re.I), "Microsoft"),
+    (re.compile(r"apple", re.I), "Apple"),
+    (re.compile(r"intel", re.I), "Intel"),
+]
+
+_OEM_JUNK = re.compile(
+    r"^(to be filled by o\.e\.m\.|system product name|default string|none|n/a|unknown)?$",
+    re.I,
+)
+
+# Board product codes → marketing names when WMI only exposes the SKU.
+_BOARD_CODE_NAMES: dict[str, str] = {
+    "ms-7b12": "MEG Z390 ACE",
+}
+
+
+def short_board_manufacturer(raw: str) -> str:
+    s = (raw or "").strip()
+    if not s or _OEM_JUNK.match(s):
+        return ""
+    for pat, name in _BOARD_MFR_PATTERNS:
+        if pat.search(s):
+            return name
+    # Drop legal suffixes: "Foo Inc." / "Foo Co., Ltd."
+    s = re.sub(r"\s*(corporation|corp\.?|co\.,?\s*ltd\.?|ltd\.?|inc\.?)\s*$", "", s, flags=re.I)
+    return s.strip(" ,")
+
+
+def _board_product_code(product: str) -> str:
+    s = (product or "").strip()
+    if not s or _OEM_JUNK.match(s):
+        return ""
+    m = re.search(r"\(([A-Z0-9][A-Z0-9\-]{3,})\)", s, re.I)
+    if m:
+        return m.group(1).strip()
+    if re.fullmatch(r"[A-Z]{1,4}-\d{4,}|MS-\d{4,}[A-Z]?", s, re.I):
+        return s
+    return ""
+
+
+def pretty_motherboard(manufacturer: str, product: str) -> str:
+    """Marketing board name, e.g. ``MSI MEG Z390 ACE``."""
+    mfr = short_board_manufacturer(manufacturer)
+    prod = (product or "").strip()
+    if _OEM_JUNK.match(prod):
+        prod = ""
+
+    code = ""
+    m = re.search(r"\(([A-Z0-9][A-Z0-9\-]{3,})\)", prod, re.I)
+    if m:
+        code = m.group(1).strip()
+        prod = (prod[: m.start()] + prod[m.end() :]).strip()
+
+    prod = re.sub(r"\s+", " ", prod).strip(" -_")
+    if not prod and code:
+        prod = _BOARD_CODE_NAMES.get(code.lower(), "") or code
+    if not prod:
+        return mfr or "—"
+    if mfr and not prod.lower().startswith(mfr.lower()):
+        return f"{mfr} {prod}"
+    return prod

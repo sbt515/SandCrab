@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .ubm_db import WEIGHTS, UserBenchmarkDB, UBMPart, classify, composite
+from .ubm_db import WEIGHTS, UserBenchmarkDB, UBMPart, classify, composite, get_shared_db
 
 
 @dataclass
@@ -49,7 +49,7 @@ class ScoreReport:
 
 class SystemScorer:
     def __init__(self, db: UserBenchmarkDB | None = None) -> None:
-        self.db = db or UserBenchmarkDB()
+        self.db = db or get_shared_db()
 
     def score(
         self,
@@ -66,9 +66,18 @@ class SystemScorer:
         storage_name: str = "",
         extra: dict[str, Any] | None = None,
     ) -> ScoreReport:
+        extra = extra or {}
+        ram_match_speed = extra.get("ram_rated_speed") or ram_speed
         cpu_part = self.db.find_cpu(cpu_name)
         gpu_part = self.db.find_gpu(gpu_name)
-        ram_part = self.db.find_ram(ram_gb, ram_speed, ram_type)
+        ram_part = self.db.find_ram(
+            ram_gb,
+            ram_match_speed if isinstance(ram_match_speed, int) else ram_speed,
+            ram_type,
+            part_numbers=list(extra.get("ram_part_numbers") or []),
+            manufacturer=str(extra.get("ram_manufacturer") or "") or None,
+            hint_name=str(extra.get("ram_product_name") or "") or None,
+        )
         sto_part = self.db.find_storage(storage_name or storage_media, storage_media)
 
         cpu_s = float(cpu_part.benchmark) if cpu_part else _estimate_cpu(cpu_name, cpu_cores, cpu_threads)
@@ -102,7 +111,6 @@ class SystemScorer:
         score_mode = "local_linear"
         pcbuilder_url = ""
 
-        extra = extra or {}
         # Prefer authoritative PC Builder Virtual Benchmarks when provided
         vb = extra.get("virtual_benchmarks")
         if isinstance(vb, dict):
@@ -182,7 +190,19 @@ class SystemScorer:
                     "ram": ram_part.display_name if ram_part else None,
                     "storage": sto_part.display_name if sto_part else None,
                 },
-                **{k: v for k, v in extra.items() if k not in ("virtual_benchmarks", "pcbuilder_url")},
+                **{
+                    k: v
+                    for k, v in extra.items()
+                    if k
+                    not in (
+                        "virtual_benchmarks",
+                        "pcbuilder_url",
+                        "ram_part_numbers",
+                        "ram_manufacturer",
+                        "ram_product_name",
+                        "ram_rated_speed",
+                    )
+                },
             },
         )
 

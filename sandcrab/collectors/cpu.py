@@ -63,6 +63,45 @@ class CPUInfo:
     raw: dict[str, Any] = field(default_factory=dict)
 
 
+# WMI SocketDesignation is often an Intel/AMD stepping code (U3E1), not LGA 1151.
+_SOCKET_ALIASES: dict[str, str] = {
+    "U3E1": "LGA 1151",
+    "FCLGA1151": "LGA 1151",
+    "LGA1151": "LGA 1151",
+    "FCLGA1200": "LGA 1200",
+    "LGA1200": "LGA 1200",
+    "FCLGA1700": "LGA 1700",
+    "LGA1700": "LGA 1700",
+    "FCLGA1851": "LGA 1851",
+    "LGA1851": "LGA 1851",
+    "FCLGA2011": "LGA 2011",
+    "FCLGA2066": "LGA 2066",
+    "AM4": "AM4",
+    "AM5": "AM5",
+    "SP3": "SP3",
+    "SP5": "SP5",
+    "S1": "AM4",
+    "FP6": "FP6",
+    "FP7": "FP7",
+    "FP8": "FP8",
+}
+
+
+def normalize_socket(raw: str | None) -> str:
+    s = (raw or "").strip()
+    if not s or s in {"—", "-", "CPU 0", "Socket 0"}:
+        return ""
+    key = re.sub(r"[\s_\-]", "", s).upper()
+    if key in _SOCKET_ALIASES:
+        return _SOCKET_ALIASES[key]
+    m = re.match(r"^(?:FC)?LGA\s*(\d+)$", s, re.I)
+    if m:
+        return f"LGA {m.group(1)}"
+    if re.fullmatch(r"AM\d", s, re.I):
+        return s.upper()
+    return s
+
+
 class CPUCollector:
     """Collect static + live CPU metrics."""
 
@@ -196,7 +235,9 @@ class CPUCollector:
             "brand": brand,
             "vendor": vendor,
             "architecture": arch,
-            "platform_socket": meta.platform or wmi_data.get("SocketDesignation") or "—",
+            "platform_socket": meta.platform
+            or normalize_socket(wmi_data.get("SocketDesignation"))
+            or "—",
             "physical_cores": int(physical),
             "logical_cores": int(logical),
             "core_count": int(physical),

@@ -521,8 +521,8 @@ CPU,,Intel,Core i7-2600S,519,67,3026,https://cpu.userbenchmark.com/SpeedTest/648
 CPU,BX80677I37300T,Intel,Core i3-7300T,520,66.8,75,https://cpu.userbenchmark.com/SpeedTest/230231/IntelR-CoreTM-i3-7300T-CPU---350GHz
 CPU,BX80677I57500,Intel,Core i5-7500,521,66.8,149467,https://cpu.userbenchmark.com/Intel-Core-i5-7500/Rating/3648
 CPU,BX80677G4620,Intel,Pentium G4620,522,66.7,3147,https://cpu.userbenchmark.com/Intel-Pentium-G4620/Rating/3895
-CPU,X1E84100,Snapdragon,X Elite 84100,523,66.7,24,https://cpu.userbenchmark.com/SpeedTest/2322028/SnapdragonR-X-Elite---X1E84100---QualcommR-OryonTM-CPU
-CPU,BX80662I36300,Intel,Core i3-6300,524,66.7,3672,https://cpu.userbenchmark.com/Intel-Core-i3-6300/Rating/3536
+CPU,BX80662I36300,Intel,Core i3-6300,523,66.7,3672,https://cpu.userbenchmark.com/Intel-Core-i3-6300/Rating/3536
+CPU,X1E84100,Snapdragon,X Elite 84100,524,66.5,25,https://cpu.userbenchmark.com/SpeedTest/2322028/SnapdragonR-X-Elite---X1E84100---QualcommR-OryonTM-CPU
 CPU,,Intel,Core i5-4670,525,66.5,49019,https://cpu.userbenchmark.com/SpeedTest/630/IntelR-CoreTM-i5-4670-CPU---340GHz
 CPU,YD150XBBAEBOX,AMD,Ryzen 5 1500X,526,66.4,70038,https://cpu.userbenchmark.com/AMD-Ryzen-5-1500X/Rating/3921
 CPU,BX80677I57500T,Intel,Core i5-7500T,527,66.3,5419,https://cpu.userbenchmark.com/SpeedTest/218898/IntelR-CoreTM-i5-7500T-CPU---270GHz

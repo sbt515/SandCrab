@@ -286,6 +286,21 @@ class BenchmarkTab(ScrollableTab):
             extra={
                 "motherboard": system.motherboard,
                 "os": system.os_name,
+                "ram_part_numbers": [
+                    (m.get("part_number") or "").strip()
+                    for m in system.memory.modules
+                    if (m.get("part_number") or "").strip()
+                ],
+                "ram_manufacturer": next(
+                    (
+                        (m.get("manufacturer") or "").strip()
+                        for m in system.memory.modules
+                        if (m.get("manufacturer") or "").strip()
+                    ),
+                    "",
+                ),
+                "ram_product_name": system.memory.product_name or "",
+                "ram_rated_speed": system.memory.rated_speed_mhz,
             },
         )
         report = self.scorer.score(**score_kwargs)

@@ -383,16 +383,69 @@ class UserBenchmarkDB:
                 break
         return best
 
+    def find_ram_by_part_number(self, part_number: str) -> UBMPart | None:
+        pn = _normalize_part_number(part_number)
+        if len(pn) < 6:
+            return None
+        items = self.parts.get("RAM") or []
+        exact: list[UBMPart] = []
+        fuzzy: list[tuple[int, UBMPart]] = []
+        core = _part_number_core(pn)
+        for part in items:
+            ppn = _normalize_part_number(part.part_number)
+            if not ppn:
+                continue
+            if ppn == pn:
+                exact.append(part)
+                continue
+            pcore = _part_number_core(ppn)
+            if len(core) < 8 or len(pcore) < 8:
+                continue
+            common = _common_prefix(core, pcore)
+            # Stick vs kit SKUs share a long prefix (HX421C14FB / HX421C14FBK4/32).
+            # Reject short prefixes like "F4-" matching every G.Skill DDR4 kit.
+            if len(common) >= 10:
+                fuzzy.append((len(common), part))
+        if exact:
+            exact.sort(key=lambda p: p.samples, reverse=True)
+            return exact[0]
+        if fuzzy:
+            fuzzy.sort(key=lambda x: (x[0], x[1].samples), reverse=True)
+            return fuzzy[0][1]
+        return None
+
     def find_ram(
         self,
         capacity_gb: float,
         speed_mhz: int | None,
         mem_type: str,
+        part_numbers: list[str] | None = None,
+        manufacturer: str | None = None,
+        hint_name: str | None = None,
     ) -> UBMPart | None:
-        """Best-effort RAM kit match from capacity / type / speed hints."""
+        """Best-effort RAM kit match from SPD part numbers, then capacity / type / speed."""
         items = self.parts.get("RAM") or []
         if not items:
             return None
+
+        # SPD part numbers are the strongest signal (WMI Speed is often JEDEC, not XMP).
+        pn_hits: list[UBMPart] = []
+        for pn in part_numbers or []:
+            hit = self.find_ram_by_part_number(pn)
+            if hit:
+                pn_hits.append(hit)
+        if pn_hits:
+            cap = int(round(capacity_gb)) if capacity_gb else 0
+            if cap:
+                pn_hits.sort(
+                    key=lambda p: (
+                        -abs((_ram_kit_capacity(p) or cap) - cap),
+                        p.samples,
+                    ),
+                    reverse=True,
+                )
+            return pn_hits[0]
+
         type_key = ""
         mt = (mem_type or "").upper()
         if "DDR5" in mt:
@@ -403,6 +456,8 @@ class UserBenchmarkDB:
             type_key = "ddr3"
 
         cap = int(round(capacity_gb))
+        mfr_n = _normalize(manufacturer or "")
+        hint_n = _normalize(hint_name or "")
         candidates: list[tuple[float, UBMPart]] = []
         for part in items:
             blob = _normalize(f"{part.brand} {part.model}")
@@ -412,11 +467,7 @@ class UserBenchmarkDB:
             elif type_key:
                 score -= 30
 
-            kit_cap = _capacity_gb_from_text(part.model)
-            # Parse 2x16 / 4x8 style
-            m = re.search(r"(\d+)\s*x\s*(\d+)\s*gb", blob)
-            if m:
-                kit_cap = int(m.group(1)) * int(m.group(2))
+            kit_cap = _ram_kit_capacity(part)
             if kit_cap:
                 if kit_cap == cap:
                     score += 80
@@ -435,6 +486,20 @@ class UserBenchmarkDB:
                         if s > 0 and str(int(s)) in blob:
                             score += 18
                             break
+            if mfr_n and (mfr_n in _normalize(part.brand) or _normalize(part.brand) in mfr_n):
+                score += 35
+            if hint_n:
+                # Token overlap with decoded product name (e.g. "gskill ripjaws v ddr4 3200")
+                hint_toks = set(hint_n.split())
+                blob_toks = set(blob.split())
+                shared = hint_toks & blob_toks
+                if shared:
+                    score += 12 * len(shared)
+                series = {"ripjaws", "trident", "fury", "vengeance", "predator", "dominator", "aegis", "flare", "ballistix"}
+                if hint_toks & series & blob_toks:
+                    score += 90
+                elif hint_toks & series and not (series & blob_toks):
+                    score -= 40
             score += min(part.samples, 20_000) / 20_000.0
             if score >= 50:
                 candidates.append((score + part.benchmark / 1000.0, part))
@@ -482,6 +547,52 @@ def composite(weights: dict[str, float], values: dict[str, float | None]) -> flo
     if wsum <= 0:
         return 0.0
     return sum(weights[k] / wsum * present[k] for k in present)
+
+
+def _common_prefix(a: str, b: str) -> str:
+    n = min(len(a), len(b))
+    i = 0
+    while i < n and a[i] == b[i]:
+        i += 1
+    return a[:i]
+
+
+def _normalize_part_number(pn: str) -> str:
+    return re.sub(r"\s+", "", (pn or "").strip()).upper()
+
+
+def _part_number_core(pn: str) -> str:
+    """Strip kit-size suffixes so HX421C14FBK4/32 matches HX421C14FB/8."""
+    s = _normalize_part_number(pn)
+    s = re.sub(r"/\d+$", "", s)
+    s = re.sub(r"K\d+$", "", s)
+    return s
+
+
+def _ram_kit_capacity(part: UBMPart) -> float:
+    blob = _normalize(f"{part.brand} {part.model} {part.part_number}")
+    m = re.search(r"(\d+)\s*x\s*(\d+)\s*gb", blob)
+    if m:
+        return float(int(m.group(1)) * int(m.group(2)))
+    return _capacity_gb_from_text(part.model)
+
+
+_SHARED_DB: UserBenchmarkDB | None = None
+
+
+def get_shared_db() -> UserBenchmarkDB:
+    global _SHARED_DB
+    if _SHARED_DB is None:
+        _SHARED_DB = UserBenchmarkDB()
+    return _SHARED_DB
+
+
+def short_ram_label(name: str) -> str:
+    """Drop kit geometry / CAS from a UBM display name for summary cards."""
+    s = (name or "").strip()
+    s = re.sub(r"\s+\d+\s*x\s*\d+\s*GB\b", "", s, flags=re.I)
+    s = re.sub(r"\s+C\d+\b", "", s, flags=re.I)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def _capacity_gb_from_text(text: str) -> float:

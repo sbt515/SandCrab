@@ -8,7 +8,7 @@ from sandcrab import theme as T
 from sandcrab.collectors.cpu import CPUInfo
 from sandcrab.collectors.gpu import GPUInfo
 from sandcrab.collectors.storage import DriveInfo
-from sandcrab.collectors.system import SystemInfo
+from sandcrab.collectors.system import SystemInfo, short_board_manufacturer
 from sandcrab.ui.widgets import Card, KeyValueGrid, ScrollableTab, set_text
 
 
@@ -97,6 +97,34 @@ def _total_storage_gb(drives: list[DriveInfo]) -> tuple[float, float]:
     )
 
 
+def _ram_subtitle(system: SystemInfo) -> str:
+    """Product name under capacity — HyperX Fury DDR4 2133, G.Skill Ripjaws V DDR4 3200."""
+    name = (system.memory.product_name or "").strip()
+    if name and name != "—":
+        return name
+    bits: list[str] = []
+    if system.memory.type and system.memory.type != "—":
+        bits.append(system.memory.type)
+    if system.memory.speed_mhz:
+        bits.append(f"{system.memory.speed_mhz} MHz")
+    return " · ".join(bits) if bits else "—"
+
+
+def _socket_label(cpu: CPUInfo) -> str:
+    s = (cpu.platform_socket or "").strip()
+    if not s or s in {"—", "-", "Unknown"}:
+        return ""
+    return s
+
+
+def _motherboard_display(system: SystemInfo) -> str:
+    for cand in (system.motherboard_display, system.motherboard, system.model):
+        s = (cand or "").strip()
+        if s and s != "—":
+            return s
+    return "—"
+
+
 def _processor_display(cpu: CPUInfo) -> tuple[str, str]:
     """Return (main name, subtitle with GHz) similar to Windows About cards."""
     name = (cpu.model or "Unknown").strip()
@@ -152,7 +180,12 @@ class SummaryTab(ScrollableTab):
         for i, w in enumerate([self.card_ram, self.card_cpu, self.card_gpu, self.card_sto]):
             w.grid(row=0, column=i, sticky="nsew", padx=4)
 
-        # Device name banner (hostname + board) — only place for these names
+        self.card_mb = self._metric_card(cards, "Motherboard")
+        self.card_mb.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=4, pady=(8, 0))
+        self.card_mb._value_lbl.configure(wraplength=420)  # type: ignore[attr-defined]
+        self.card_mb._sub_lbl.configure(wraplength=420)  # type: ignore[attr-defined]
+
+        # Device name banner (hostname + pretty board · socket)
         banner = ctk.CTkFrame(
             self,
             fg_color=T.BG_PANEL,
@@ -173,8 +206,8 @@ class SummaryTab(ScrollableTab):
         self.device_model_lbl = ctk.CTkLabel(
             banner,
             text="—",
-            font=T.FONTS["small"],
-            text_color=T.TEXT_MUTED,
+            font=T.FONTS["body"],
+            text_color=T.TEXT,
             anchor="w",
             wraplength=900,
             justify="left",
@@ -225,7 +258,7 @@ class SummaryTab(ScrollableTab):
             font=T.FONTS["stat"],
             text_color=T.TEXT,
             anchor="w",
-            wraplength=200,
+            wraplength=240,
             justify="left",
         )
         value.grid(row=1, column=0, sticky="ew", padx=14, pady=(4, 0))
@@ -235,7 +268,7 @@ class SummaryTab(ScrollableTab):
             font=T.FONTS["small"],
             text_color=T.TEXT_MUTED,
             anchor="w",
-            wraplength=200,
+            wraplength=240,
             justify="left",
         )
         sub.grid(row=2, column=0, sticky="ew", padx=14, pady=(6, 12))
@@ -256,13 +289,10 @@ class SummaryTab(ScrollableTab):
     ) -> None:
         cpu_name, cpu_ghz = _processor_display(cpu)
         ram_total = _fmt_ram_gb(system.memory.total_gb)
-        # Card subtitle carries type + speed so we don't re-list RAM elsewhere
-        ram_bits = []
-        if system.memory.type and system.memory.type != "—":
-            ram_bits.append(system.memory.type)
-        if system.memory.speed_mhz:
-            ram_bits.append(f"{system.memory.speed_mhz} MHz")
-        ram_sub = " · ".join(ram_bits) if ram_bits else "—"
+        ram_sub = _ram_subtitle(system)
+        board_name = _motherboard_display(system)
+        socket = _socket_label(cpu)
+        mb_sub = socket if socket else (system.motherboard_product or "—")
 
         gpu_vram = _gpu_vram_label(gpu)
         gpu_name = (gpu.name or "—").strip()
@@ -278,17 +308,18 @@ class SummaryTab(ScrollableTab):
         self._set_metric(self.card_cpu, cpu_name, cpu_ghz)
         self._set_metric(self.card_gpu, gpu_vram, gpu_name)
         self._set_metric(self.card_sto, sto_main, sto_sub)
+        self._set_metric(self.card_mb, board_name, mb_sub)
 
         set_text(self.device_name_lbl, system.hostname or "—")
-        if system.motherboard:
-            board_line = system.motherboard
-        elif system.model:
-            board_line = system.model
+        if board_name != "—":
+            board_line = f"{board_name} · {socket}" if socket else board_name
+        elif socket:
+            board_line = socket
         else:
             board_line = "—"
         set_text(self.device_model_lbl, board_line)
 
-        # Identity + storage inventory (not duplicated on the metric cards)
+        # Identity + storage inventory (board / socket live on the motherboard card + banner)
         storage_detail = _storage_lines(drives)
         dev_pairs = [
             ("Device ID", system.device_id or "—"),
@@ -309,10 +340,10 @@ class SummaryTab(ScrollableTab):
 
         # Unique extras only — no CPU/GPU/hostname/board re-list
         extra_pairs: list[tuple[str, str]] = []
-        if system.manufacturer and system.manufacturer != "—":
-            extra_pairs.append(("Manufacturer", system.manufacturer))
+        mfr_short = short_board_manufacturer(system.manufacturer) or system.manufacturer
+        if mfr_short and mfr_short != "—":
+            extra_pairs.append(("Manufacturer", mfr_short))
         if system.model and system.model != "—":
-            # Short board product code (banner shows the full motherboard string)
             extra_pairs.append(("Model", system.model))
         if system.bios and system.bios != "—":
             extra_pairs.append(("BIOS", system.bios))
@@ -361,6 +392,9 @@ class SummaryTab(ScrollableTab):
             [
                 cpu_name,
                 ram_total,
+                ram_sub,
+                board_name,
+                socket,
                 gpu_name,
                 sto_main,
                 system.hostname or "",
