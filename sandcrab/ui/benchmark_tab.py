@@ -14,22 +14,89 @@ from sandcrab.collectors.cpu import CPUInfo
 from sandcrab.collectors.gpu import GPUInfo
 from sandcrab.collectors.storage import DriveInfo
 from sandcrab.collectors.system import SystemInfo
-from sandcrab.scoring.scorer import ScoreReport, SystemScorer
+from sandcrab.scoring.scorer import ScoreReport
 from sandcrab.scoring.ubm_db import UBMPart
 from sandcrab.scoring.ubm_links import (
     amazon_search_url,
     build_pcbuilder_url,
     fetch_virtual_benchmarks,
 )
-from sandcrab.scoring.upgrades import UpgradeAdvisor, UpgradePlan
+from sandcrab.scoring.upgrades import UpgradePlan
 from sandcrab.ui.widgets import Card, ProgressRow, ScrollableTab, StatBadge, set_text
+
+
+def score_inputs(
+    cpu: CPUInfo,
+    gpu: GPUInfo,
+    system: SystemInfo,
+    drives: list[DriveInfo],
+) -> dict[str, Any]:
+    """Identity fields the scorer needs. Live temps are not part of the match."""
+    primary = drives[0] if drives else None
+    for drive in drives:
+        if drive.label.upper() == "C":
+            primary = drive
+            break
+    media = primary.media_type if primary else "Unknown"
+    cap = primary.total_gb if primary else 0.0
+    sto_name = primary.model if primary else ""
+    return dict(
+        cpu_name=cpu.model,
+        cpu_cores=cpu.core_count,
+        cpu_threads=cpu.thread_count,
+        gpu_name=gpu.name,
+        gpu_vram_mb=gpu.memory_total_mb,
+        ram_gb=system.memory.total_gb,
+        ram_speed=system.memory.speed_mhz,
+        ram_type=system.memory.type,
+        storage_media=media,
+        storage_gb=cap,
+        storage_name=sto_name,
+        extra={
+            "motherboard": system.motherboard,
+            "os": system.os_name,
+            "ram_part_numbers": [
+                (m.get("part_number") or "").strip()
+                for m in system.memory.modules
+                if (m.get("part_number") or "").strip()
+            ],
+            "ram_manufacturer": next(
+                (
+                    (m.get("manufacturer") or "").strip()
+                    for m in system.memory.modules
+                    if (m.get("manufacturer") or "").strip()
+                ),
+                "",
+            ),
+            "ram_product_name": system.memory.product_name or "",
+            "ram_rated_speed": system.memory.rated_speed_mhz,
+        },
+    )
+
+
+def part_from_component(report: ScoreReport, category: str) -> UBMPart | None:
+    for component in report.components:
+        if component.category.lower() != category.lower():
+            continue
+        mp = component.matched_part
+        if not mp:
+            return None
+        return UBMPart(
+            type=category.upper() if category.upper() != "STORAGE" else "SSD",
+            part_number="",
+            brand=str(mp.get("brand") or ""),
+            model=str(mp.get("model") or ""),
+            rank=int(mp.get("rank") or 0),
+            benchmark=float(mp.get("benchmark") or component.score),
+            samples=int(mp.get("samples") or 0),
+            url=str(mp.get("url") or component.url or ""),
+        )
+    return None
 
 
 class BenchmarkTab(ScrollableTab):
     def __init__(self, master, **kwargs):
         super().__init__(master, **kwargs)
-        self.scorer = SystemScorer()
-        self.advisor = UpgradeAdvisor(ubm=self.scorer.db)
         self._last_report: ScoreReport | None = None
         self._bars_ready = False
         self._upgrade_sig: str | None = None
@@ -41,9 +108,7 @@ class BenchmarkTab(ScrollableTab):
         self._last_insight = ""
         self._last_notes = ""
         self._score_cache: dict[str, str] = {}
-        self._vbench_fetching = False
-        self._vbench_key: str | None = None
-        self._pending_ctx: dict[str, Any] | None = None
+        self._update_cb = None
         self._build()
 
     def _build(self) -> None:
@@ -173,41 +238,16 @@ class BenchmarkTab(ScrollableTab):
     def set_recalc_callback(self, cb) -> None:
         self._recalc_cb = cb
 
+    def set_update_callback(self, cb) -> None:
+        self._update_cb = cb
+
     def _request_recalc(self) -> None:
         if self._recalc_cb:
             self._recalc_cb()
 
     def _update_ubm_data(self) -> None:
-        def work() -> None:
-            try:
-                result = self.scorer.db.ensure_fresh(force=True)
-                status = result.get("status") or {}
-                lines = [f"{k}: {v}" for k, v in status.items()]
-                counts = result.get("counts") or {}
-                if counts:
-                    lines.append("")
-                    lines.append(
-                        "Loaded — "
-                        + ", ".join(f"{k}: {n}" for k, n in counts.items() if n)
-                    )
-                body = "\n".join(lines) if lines else result.get("reason", "Done")
-                self.after(
-                    0,
-                    lambda: messagebox.showinfo(
-                        "UserBenchmark data",
-                        f"Forced refresh finished ({result.get('action')}).\n\n"
-                        f"{body}\n\nClick Recalculate to refresh scores.",
-                    ),
-                )
-            except Exception as exc:
-                self.after(0, lambda: messagebox.showerror("UserBenchmark data", str(exc)))
-
-        threading.Thread(target=work, daemon=True).start()
-        messagebox.showinfo(
-            "UserBenchmark data",
-            "Downloading official CSVs in the background…\n"
-            "(App also auto-refreshes if files are older than 7 days.)",
-        )
+        if self._update_cb:
+            self._update_cb()
 
     def _open_pcbuilder(self) -> None:
         def work() -> None:
@@ -235,166 +275,26 @@ class BenchmarkTab(ScrollableTab):
         # Resolving builder + motherboard IDs may hit the network once (then cached)
         threading.Thread(target=work, daemon=True).start()
 
-    def _part_from_component(self, report: ScoreReport, category: str) -> UBMPart | None:
-        for c in report.components:
-            if c.category.lower() != category.lower():
-                continue
-            mp = c.matched_part
-            if not mp:
-                return None
-            return UBMPart(
-                type=category.upper() if category.upper() != "STORAGE" else "SSD",
-                part_number="",
-                brand=str(mp.get("brand") or ""),
-                model=str(mp.get("model") or ""),
-                rank=int(mp.get("rank") or 0),
-                benchmark=float(mp.get("benchmark") or c.score),
-                samples=int(mp.get("samples") or 0),
-                url=str(mp.get("url") or c.url or ""),
-            )
-        return None
-
-    def refresh(
+    def show_report(
         self,
+        report: ScoreReport,
+        plan: UpgradePlan,
         cpu: CPUInfo,
         gpu: GPUInfo,
         system: SystemInfo,
         drives: list[DriveInfo],
     ) -> None:
-        primary = drives[0] if drives else None
-        for d in drives:
-            if d.label.upper() == "C":
-                primary = d
-                break
-
-        media = primary.media_type if primary else "Unknown"
-        cap = primary.total_gb if primary else 0.0
-        sto_name = primary.model if primary else ""
-
-        score_kwargs = dict(
-            cpu_name=cpu.model,
-            cpu_cores=cpu.core_count,
-            cpu_threads=cpu.thread_count,
-            gpu_name=gpu.name,
-            gpu_vram_mb=gpu.memory_total_mb,
-            ram_gb=system.memory.total_gb,
-            ram_speed=system.memory.speed_mhz,
-            ram_type=system.memory.type,
-            storage_media=media,
-            storage_gb=cap,
-            storage_name=sto_name,
-            extra={
-                "motherboard": system.motherboard,
-                "os": system.os_name,
-                "ram_part_numbers": [
-                    (m.get("part_number") or "").strip()
-                    for m in system.memory.modules
-                    if (m.get("part_number") or "").strip()
-                ],
-                "ram_manufacturer": next(
-                    (
-                        (m.get("manufacturer") or "").strip()
-                        for m in system.memory.modules
-                        if (m.get("manufacturer") or "").strip()
-                    ),
-                    "",
-                ),
-                "ram_product_name": system.memory.product_name or "",
-                "ram_rated_speed": system.memory.rated_speed_mhz,
-            },
-        )
-        report = self.scorer.score(**score_kwargs)
+        """Paint a score that the collector thread already computed."""
         self._last_report = report
         self._matched_parts = {
-            "cpu": self._part_from_component(report, "CPU"),
-            "gpu": self._part_from_component(report, "GPU"),
-            "ram": self._part_from_component(report, "RAM"),
-            "storage": self._part_from_component(report, "Storage"),
+            "cpu": part_from_component(report, "CPU"),
+            "gpu": part_from_component(report, "GPU"),
+            "ram": part_from_component(report, "RAM"),
+            "storage": part_from_component(report, "Storage"),
         }
-        # WMI board strings for PC Builder S##### resolution
         self._motherboard_name = system.motherboard or ""
         self._motherboard_product = system.model or ""
-        plan = self.advisor.recommend(report)
         self._render(report, plan, cpu, gpu, system, drives)
-
-        # Pull website Virtual Benchmarks in the background so Game/Desk/Work match PC Builder
-        self._pending_ctx = {
-            "score_kwargs": score_kwargs,
-            "cpu": cpu,
-            "gpu": gpu,
-            "system": system,
-            "drives": drives,
-        }
-        self._schedule_virtual_benchmarks()
-
-    def _schedule_virtual_benchmarks(self) -> None:
-        if self._vbench_fetching:
-            return
-        parts_key = "|".join(
-            [
-                (p.display_name if p else "") + f":{p.benchmark if p else 0}"
-                for p in (
-                    self._matched_parts.get("cpu"),
-                    self._matched_parts.get("gpu"),
-                    self._matched_parts.get("storage"),
-                    self._matched_parts.get("ram"),
-                )
-            ]
-        )
-        parts_key += f"|{self._motherboard_name}|{self._motherboard_product}"
-        if parts_key == self._vbench_key and self._last_report and self._last_report.score_mode == "pcbuilder_virtual":
-            return
-
-        self._vbench_fetching = True
-
-        def work() -> None:
-            url = ""
-            vb = None
-            try:
-                url = build_pcbuilder_url(
-                    cpu=self._matched_parts.get("cpu"),
-                    gpu=self._matched_parts.get("gpu"),
-                    ssd=self._matched_parts.get("storage"),
-                    ram=self._matched_parts.get("ram"),
-                    motherboard_name=self._motherboard_name,
-                    motherboard_product=self._motherboard_product,
-                    tab=None,
-                )
-                vb = fetch_virtual_benchmarks(url)
-            except Exception:
-                vb = None
-            finally:
-                self.after(0, lambda: self._apply_virtual_benchmarks(url, vb, parts_key))
-
-        threading.Thread(target=work, name="sandcrab-vbench", daemon=True).start()
-
-    def _apply_virtual_benchmarks(
-        self,
-        url: str,
-        vb: dict[str, float] | None,
-        parts_key: str,
-    ) -> None:
-        self._vbench_fetching = False
-        if not vb or not self._pending_ctx:
-            return
-        ctx = self._pending_ctx
-        kwargs = dict(ctx["score_kwargs"])
-        extra = dict(kwargs.get("extra") or {})
-        extra["virtual_benchmarks"] = vb
-        extra["pcbuilder_url"] = url
-        kwargs["extra"] = extra
-        report = self.scorer.score(**kwargs)
-        self._last_report = report
-        self._vbench_key = parts_key
-        plan = self.advisor.recommend(report)
-        self._render(
-            report,
-            plan,
-            ctx["cpu"],
-            ctx["gpu"],
-            ctx["system"],
-            ctx["drives"],
-        )
 
     def _set_score_badge(self, badge: StatBadge, key: str, value: str) -> None:
         if self._score_cache.get(key) == value:

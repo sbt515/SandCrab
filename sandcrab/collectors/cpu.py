@@ -10,8 +10,10 @@ from typing import Any
 
 import psutil
 
-from .cpu_db import lookup_cpu_meta
 from . import hardware_monitor as lhm
+from .clocks import read_cpu_clocks
+from .cpu_db import lookup_cpu_meta
+from .wmi_session import get_wmi
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +115,14 @@ class CPUCollector:
         self._pkg_max: float | None = None
         self._cpuinfo_data: dict[str, Any] | None = None
         self._cpu_percent_primed = False
+        self._spec_freq_done = False
+        self._saved_pkg_temp: float | None = None
+        self._saved_power: float | None = None
+        self._saved_cores_power: float | None = None
+        self._saved_vid: float | None = None
+        self._saved_backend: str | None = None
+        self._saved_core_temps: dict[int, float] = {}
+        self._saved_core_clocks: dict[int, float] = {}
         # Prime non-blocking counters once
         try:
             psutil.cpu_percent(interval=None, percpu=True)
@@ -135,12 +145,8 @@ class CPUCollector:
     def _wmi_processor(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         try:
-            from .com import com_initialized
-            import wmi
-
-            with com_initialized():
-                c = wmi.WMI()
-                for p in c.Win32_Processor():
+            c = get_wmi()
+            for p in c.Win32_Processor():
                     out = {
                         "Name": (p.Name or "").strip(),
                         "Manufacturer": (p.Manufacturer or "").strip(),
@@ -163,6 +169,26 @@ class CPUCollector:
         except Exception as exc:
             logger.warning("WMI processor query failed: %s", exc)
         return out
+
+    def capture_spec_freq(self) -> None:
+        """Read psutil's WMI-backed clock once for the spec sheet, not the live path."""
+        if self._spec_freq_done:
+            return
+        self._spec_freq_done = True
+        if not self._static:
+            return
+        try:
+            freq = psutil.cpu_freq()
+        except Exception:
+            return
+        if not freq:
+            return
+        if freq.max and not self._static.get("max_freq_mhz"):
+            self._static["max_freq_mhz"] = float(freq.max)
+        if not self._static.get("base_freq_mhz"):
+            base = self._static.get("max_freq_mhz")
+            if base:
+                self._static["base_freq_mhz"] = float(base)
 
     def _cpuid_string(self, wmi_data: dict[str, Any], info: dict[str, Any]) -> str:
         pid = wmi_data.get("ProcessorId") or ""
@@ -206,8 +232,13 @@ class CPUCollector:
     def get_static(self) -> dict[str, Any]:
         if self._static is not None:
             return self._static
-        info = self._load_cpuinfo()
         wmi_data = self._wmi_processor()
+        # py-cpuinfo shells out and can take over a second. Skip it when WMI
+        # already returned the processor name (the usual case).
+        if (wmi_data.get("Name") or "").strip():
+            info: dict[str, Any] = {}
+        else:
+            info = self._load_cpuinfo()
         brand = (
             wmi_data.get("Name")
             or info.get("brand_raw")
@@ -243,6 +274,7 @@ class CPUCollector:
             "core_count": int(physical),
             "thread_count": int(logical),
             "max_freq_mhz": float(wmi_data["MaxClockSpeed"]) if wmi_data.get("MaxClockSpeed") else None,
+            "base_freq_mhz": float(wmi_data["MaxClockSpeed"]) if wmi_data.get("MaxClockSpeed") else None,
             "cpuid": self._cpuid_string(wmi_data, info),
             "lithography": meta.lithography or "—",
             "tdp_w": float(meta.tdp_w) if meta.tdp_w else None,
@@ -343,6 +375,8 @@ class CPUCollector:
                 if "cpu" in s.name.lower() or "core" in s.name.lower():
                     info.current_freq_mhz = s.value
 
+        self._saved_core_temps = dict(core_temps)
+        self._saved_core_clocks = dict(core_clocks)
         for c in info.cores:
             if c.index in core_temps:
                 c.temp_c = core_temps[c.index]
@@ -351,6 +385,16 @@ class CPUCollector:
             if c.index in core_clocks:
                 c.clock_mhz = core_clocks[c.index]
 
+        if info.package_temp_c is not None:
+            self._saved_pkg_temp = info.package_temp_c
+        if info.power_package_w is not None:
+            self._saved_power = info.power_package_w
+        if info.power_cores_w is not None:
+            self._saved_cores_power = info.power_cores_w
+        if info.vid_v is not None:
+            self._saved_vid = info.vid_v
+        self._saved_backend = info.sensor_backend
+
         # TjMax from LHM if present
         s = snap.find("TjMax", "Temperature") or snap.find("Distance to TjMax", "Temperature")
         # Distance sensors aren't absolute — skip unless named TjMax
@@ -358,20 +402,11 @@ class CPUCollector:
         if s and s.value is not None:
             info.tj_max_c = s.value
 
-    def sample(
-        self,
-        *,
-        snap: lhm.LHMSnapshot | None = None,
-        include_sensors: bool = True,
-        light: bool = False,
-    ) -> CPUInfo:
-        """Sample CPU metrics.
-
-        light=True: overall load + freq only (status bar), skips per-core + LHM.
-        snap: shared LibreHardwareMonitor snapshot for this poll cycle.
-        """
-        static = self.get_static()
-        info = CPUInfo(
+    def _info_from_static(self) -> CPUInfo:
+        static = self._static
+        if not static:
+            return CPUInfo()
+        return CPUInfo(
             model=static["model"],
             brand=static["brand"],
             vendor=static["vendor"],
@@ -382,7 +417,7 @@ class CPUCollector:
             physical_cores=static["physical_cores"],
             logical_cores=static["logical_cores"],
             max_freq_mhz=static.get("max_freq_mhz"),
-            base_freq_mhz=static.get("max_freq_mhz"),
+            base_freq_mhz=static.get("base_freq_mhz") or static.get("max_freq_mhz"),
             cpuid=static["cpuid"],
             lithography=static["lithography"],
             tdp_w=static.get("tdp_w"),
@@ -395,84 +430,122 @@ class CPUCollector:
             stepping=static.get("stepping", "—"),
             family=static.get("family", "—"),
             model_id=static.get("model_id", "—"),
+            sensor_backend=self._saved_backend or "psutil/wmi",
         )
 
-        # Non-blocking load (primed at init). Avoid interval= sleeps — they stall the worker.
+    def _overlay_saved_sensors(self, info: CPUInfo) -> None:
+        if info.package_temp_c is None:
+            info.package_temp_c = self._saved_pkg_temp
+        if info.power_package_w is None:
+            info.power_package_w = self._saved_power
+        if info.power_cores_w is None:
+            info.power_cores_w = self._saved_cores_power
+        if info.vid_v is None:
+            info.vid_v = self._saved_vid
+        if self._saved_backend and info.sensor_backend == "psutil/wmi":
+            info.sensor_backend = self._saved_backend
+        for core in info.cores:
+            if core.temp_c is None and core.index in self._saved_core_temps:
+                core.temp_c = self._saved_core_temps[core.index]
+            saved_clock = self._saved_core_clocks.get(core.index)
+            if core.clock_mhz is None and saved_clock is not None:
+                core.clock_mhz = saved_clock
+
+    def sample(
+        self,
+        *,
+        snap: lhm.LHMSnapshot | None = None,
+        include_sensors: bool = True,
+        light: bool = False,
+        per_core: bool | None = None,
+    ) -> CPUInfo:
+        """Sample CPU metrics.
+
+        Does not query WMI or ``cpu_freq``. Identity comes from ``get_static``
+        (once). Live clocks come from ``CallNtPowerInformation``. Pass an LHM
+        snapshot when package temps and power should refresh.
+        """
+        if per_core is None:
+            per_core = not light
+        info = self._info_from_static()
+
+        # Non-blocking load (primed at init). Avoid interval= sleeps.
+        per: list[float] = []
         try:
-            if light:
-                info.overall_load_pct = float(psutil.cpu_percent(interval=None))
-                per = []
-            else:
-                per = psutil.cpu_percent(interval=None, percpu=True)
+            if per_core:
+                per = list(psutil.cpu_percent(interval=None, percpu=True) or [])
                 if per:
                     info.overall_load_pct = sum(per) / len(per)
                 else:
                     info.overall_load_pct = float(psutil.cpu_percent(interval=None))
+            else:
+                info.overall_load_pct = float(psutil.cpu_percent(interval=None))
         except Exception:
-            per = [0.0] * (info.logical_cores or 1)
+            per = []
 
-        try:
-            freq = psutil.cpu_freq()
-            if freq:
-                info.current_freq_mhz = freq.current
-                if freq.max:
-                    info.max_freq_mhz = info.max_freq_mhz or freq.max
-                if freq.min:
-                    info.base_freq_mhz = freq.min if freq.min > 0 else info.base_freq_mhz
-        except Exception:
-            pass
+        package_mhz, logical_mhz = read_cpu_clocks()
+        if package_mhz:
+            info.current_freq_mhz = package_mhz
+        elif self._static:
+            wmi_cur = self._static.get("wmi", {}).get("CurrentClockSpeed")
+            if wmi_cur:
+                try:
+                    info.current_freq_mhz = float(wmi_cur)
+                except Exception:
+                    pass
 
-        try:
-            wmi_cur = static.get("wmi", {}).get("CurrentClockSpeed")
-            if wmi_cur and (not info.current_freq_mhz or info.current_freq_mhz < 100):
-                info.current_freq_mhz = float(wmi_cur)
-        except Exception:
-            pass
-
-        if not light:
+        if per_core:
             cores: list[CoreStats] = []
             n_physical = info.physical_cores or len(per) or 1
-            threads_per_core = max(1, (info.logical_cores or len(per) or 1) // max(n_physical, 1))
+            logical_n = info.logical_cores or len(per) or len(logical_mhz) or 1
+            threads_per_core = max(1, logical_n // max(n_physical, 1))
             for i in range(n_physical):
                 start = i * threads_per_core
                 chunk = per[start : start + threads_per_core] if per else [0.0]
                 load = sum(chunk) / len(chunk) if chunk else 0.0
-                cores.append(CoreStats(index=i, load_pct=load))
+                clock_chunk = logical_mhz[start : start + threads_per_core]
+                clock = max(clock_chunk) if clock_chunk else None
+                cores.append(CoreStats(index=i, load_pct=load, clock_mhz=clock))
             info.cores = cores
 
-            if include_sensors:
-                if snap is None:
-                    snap = lhm.snapshot()
-                if snap.available:
-                    self._apply_lhm(info, snap)
-                else:
-                    info.sensor_backend = "psutil + WMI (+ optional LHM DLL)"
+        if include_sensors and snap is not None and snap.available:
+            self._apply_lhm(info, snap)
+        elif include_sensors and snap is None and not light:
+            # Collector normally passes a snapshot. This keeps older call sites working.
+            opened = lhm.snapshot(include={"cpu"})
+            if opened.available:
+                self._apply_lhm(info, opened)
+            else:
+                info.sensor_backend = self._saved_backend or "psutil + WMI (+ optional LHM DLL)"
 
-            if info.package_temp_c is not None:
-                if self._pkg_min is None or info.package_temp_c < self._pkg_min:
-                    self._pkg_min = info.package_temp_c
-                if self._pkg_max is None or info.package_temp_c > self._pkg_max:
-                    self._pkg_max = info.package_temp_c
-                info.package_temp_min_c = self._pkg_min
-                info.package_temp_max_c = self._pkg_max
+        self._overlay_saved_sensors(info)
 
-            for c in info.cores:
-                if c.temp_c is None:
-                    continue
-                prev_min = self._core_min.get(c.index)
-                prev_max = self._core_max.get(c.index)
-                if prev_min is None or c.temp_c < prev_min:
-                    self._core_min[c.index] = c.temp_c
-                if prev_max is None or c.temp_c > prev_max:
-                    self._core_max[c.index] = c.temp_c
-                c.temp_min_c = self._core_min.get(c.index)
-                c.temp_max_c = self._core_max.get(c.index)
+        if info.package_temp_c is not None:
+            if self._pkg_min is None or info.package_temp_c < self._pkg_min:
+                self._pkg_min = info.package_temp_c
+            if self._pkg_max is None or info.package_temp_c > self._pkg_max:
+                self._pkg_max = info.package_temp_c
+            info.package_temp_min_c = self._pkg_min
+            info.package_temp_max_c = self._pkg_max
+
+        for core in info.cores:
+            if core.temp_c is None:
+                continue
+            prev_min = self._core_min.get(core.index)
+            prev_max = self._core_max.get(core.index)
+            if prev_min is None or core.temp_c < prev_min:
+                self._core_min[core.index] = core.temp_c
+            if prev_max is None or core.temp_c > prev_max:
+                self._core_max[core.index] = core.temp_c
+            core.temp_min_c = self._core_min.get(core.index)
+            core.temp_max_c = self._core_max.get(core.index)
 
         if info.power_package_w is None and info.tdp_w:
             idle_frac = 0.08
             info.power_package_w = info.tdp_w * (
                 idle_frac + (1 - idle_frac) * (info.overall_load_pct / 100.0)
             )
+            # Estimated power is not a sensor reading; do not pin it as saved LHM power.
 
         return info
 

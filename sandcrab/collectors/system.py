@@ -71,113 +71,111 @@ class SystemCollector:
             system_type=_default_system_type(),
         )
         try:
-            from .com import com_initialized
-            import wmi
+            from .wmi_session import get_wmi
 
-            with com_initialized():
-                c = wmi.WMI()
-                for b in c.Win32_BaseBoard():
-                    raw_mfr = (b.Manufacturer or "").strip()
-                    raw_prod = (b.Product or "").strip()
-                    info.motherboard = f"{raw_mfr} {raw_prod}".strip()
-                    info.manufacturer = raw_mfr or info.manufacturer
-                    info.motherboard_product = _board_product_code(raw_prod)
-                    info.motherboard_display = pretty_motherboard(raw_mfr, raw_prod)
-                    break
-                for cs in c.Win32_ComputerSystem():
-                    info.model = (cs.Model or "").strip()
-                    if cs.Manufacturer:
-                        info.manufacturer = (cs.Manufacturer or "").strip()
-                    if not info.motherboard_product or info.motherboard_product == "—":
-                        info.motherboard_product = _board_product_code(info.model) or info.model
-                    if (
-                        not info.motherboard_display
-                        or info.motherboard_display == "—"
-                    ) and info.motherboard:
-                        info.motherboard_display = pretty_motherboard(
-                            info.manufacturer, info.model
-                        )
-                    sys_type = getattr(cs, "SystemType", None)
-                    if sys_type:
-                        # e.g. "x64-based PC" — expand to Windows About phrasing below
-                        pass
-                    break
-                for bios in c.Win32_BIOS():
-                    info.bios = f"{(bios.Manufacturer or '').strip()} {(bios.SMBIOSBIOSVersion or bios.Version or '').strip()}".strip()
-                    break
-                for prod in c.Win32_ComputerSystemProduct():
-                    uuid = (getattr(prod, "UUID", None) or "").strip()
-                    if uuid:
-                        info.device_id = uuid
-                    break
-                for os in c.Win32_OperatingSystem():
-                    caption = (os.Caption or "").strip()
-                    if caption:
-                        # Windows About shows "Windows 10 Pro" without "Microsoft "
-                        short = caption
-                        if short.lower().startswith("microsoft "):
-                            short = short[10:].strip()
-                        info.windows_edition = short
-                        info.os_name = short
-                    build = (os.BuildNumber or "").strip()
-                    if build:
-                        info.os_build = build
-                    arch = (os.OSArchitecture or "").strip()
-                    if arch:
-                        # "64-bit" → full Windows About line
-                        bitness = arch if "bit" in arch.lower() else f"{arch}-bit"
-                        proc = "x64-based processor" if "64" in arch else "x86-based processor"
-                        if platform.machine().lower() in ("amd64", "x86_64", "x64"):
-                            proc = "x64-based processor"
-                        elif platform.machine().lower() in ("arm64", "aarch64"):
-                            proc = "ARM-based processor"
-                        info.system_type = f"{bitness} operating system, {proc}"
-                    install = getattr(os, "InstallDate", None)
-                    if install:
-                        info.windows_install_date = _format_wmi_datetime(str(install))
-                    break
+            c = get_wmi()
+            for b in c.Win32_BaseBoard():
+                raw_mfr = (b.Manufacturer or "").strip()
+                raw_prod = (b.Product or "").strip()
+                info.motherboard = f"{raw_mfr} {raw_prod}".strip()
+                info.manufacturer = raw_mfr or info.manufacturer
+                info.motherboard_product = _board_product_code(raw_prod)
+                info.motherboard_display = pretty_motherboard(raw_mfr, raw_prod)
+                break
+            for cs in c.Win32_ComputerSystem():
+                info.model = (cs.Model or "").strip()
+                if cs.Manufacturer:
+                    info.manufacturer = (cs.Manufacturer or "").strip()
+                if not info.motherboard_product or info.motherboard_product == "—":
+                    info.motherboard_product = _board_product_code(info.model) or info.model
+                if (
+                    not info.motherboard_display
+                    or info.motherboard_display == "—"
+                ) and info.motherboard:
+                    info.motherboard_display = pretty_motherboard(
+                        info.manufacturer, info.model
+                    )
+                sys_type = getattr(cs, "SystemType", None)
+                if sys_type:
+                    # e.g. "x64-based PC" — expand to Windows About phrasing below
+                    pass
+                break
+            for bios in c.Win32_BIOS():
+                info.bios = f"{(bios.Manufacturer or '').strip()} {(bios.SMBIOSBIOSVersion or bios.Version or '').strip()}".strip()
+                break
+            for prod in c.Win32_ComputerSystemProduct():
+                uuid = (getattr(prod, "UUID", None) or "").strip()
+                if uuid:
+                    info.device_id = uuid
+                break
+            for os in c.Win32_OperatingSystem():
+                caption = (os.Caption or "").strip()
+                if caption:
+                    # Windows About shows "Windows 10 Pro" without "Microsoft "
+                    short = caption
+                    if short.lower().startswith("microsoft "):
+                        short = short[10:].strip()
+                    info.windows_edition = short
+                    info.os_name = short
+                build = (os.BuildNumber or "").strip()
+                if build:
+                    info.os_build = build
+                arch = (os.OSArchitecture or "").strip()
+                if arch:
+                    # "64-bit" → full Windows About line
+                    bitness = arch if "bit" in arch.lower() else f"{arch}-bit"
+                    proc = "x64-based processor" if "64" in arch else "x86-based processor"
+                    if platform.machine().lower() in ("amd64", "x86_64", "x64"):
+                        proc = "x64-based processor"
+                    elif platform.machine().lower() in ("arm64", "aarch64"):
+                        proc = "ARM-based processor"
+                    info.system_type = f"{bitness} operating system, {proc}"
+                install = getattr(os, "InstallDate", None)
+                if install:
+                    info.windows_install_date = _format_wmi_datetime(str(install))
+                break
 
-                modules = []
-                speeds = []
-                types = set()
-                for m in c.Win32_PhysicalMemory():
-                    cap = int(m.Capacity or 0) / (1024**3)
-                    speed = int(m.Speed or 0) or None
-                    configured = int(getattr(m, "ConfiguredClockSpeed", 0) or 0) or None
-                    if configured:
-                        speeds.append(configured)
-                    elif speed:
-                        speeds.append(speed)
-                    smbios = getattr(m, "SMBIOSMemoryType", None)
-                    mem_type = _smbios_mem_type(smbios)
-                    if mem_type != "—":
-                        types.add(mem_type)
-                    raw_mfr = (m.Manufacturer or "").strip()
-                    modules.append(
-                        {
-                            "capacity_gb": round(cap, 2),
-                            "speed_mhz": configured or speed,
-                            "jedec_speed_mhz": speed,
-                            "manufacturer": decode_jedec_manufacturer(raw_mfr) or raw_mfr,
-                            "manufacturer_id": raw_mfr,
-                            "part_number": (m.PartNumber or "").strip(),
-                            "bank": (m.BankLabel or "").strip()
-                            or (getattr(m, "DeviceLocator", None) or "").strip(),
-                            "form_factor": _form_factor(getattr(m, "FormFactor", None)),
-                            "type": mem_type,
-                        }
-                    )
-                info.memory.modules = modules
-                if speeds:
-                    info.memory.speed_mhz = max(speeds)
-                if types:
-                    info.memory.type = "/".join(sorted(types))
-                if modules:
-                    info.memory.form_factor = modules[0].get("form_factor") or "—"
-                    info.memory.rated_speed_mhz = ram_rated_speed_mhz(modules)
-                    info.memory.product_name = identify_ram_kit(
-                        modules, info.memory.type, info.memory.speed_mhz
-                    )
+            modules = []
+            speeds = []
+            types = set()
+            for m in c.Win32_PhysicalMemory():
+                cap = int(m.Capacity or 0) / (1024**3)
+                speed = int(m.Speed or 0) or None
+                configured = int(getattr(m, "ConfiguredClockSpeed", 0) or 0) or None
+                if configured:
+                    speeds.append(configured)
+                elif speed:
+                    speeds.append(speed)
+                smbios = getattr(m, "SMBIOSMemoryType", None)
+                mem_type = _smbios_mem_type(smbios)
+                if mem_type != "—":
+                    types.add(mem_type)
+                raw_mfr = (m.Manufacturer or "").strip()
+                modules.append(
+                    {
+                        "capacity_gb": round(cap, 2),
+                        "speed_mhz": configured or speed,
+                        "jedec_speed_mhz": speed,
+                        "manufacturer": decode_jedec_manufacturer(raw_mfr) or raw_mfr,
+                        "manufacturer_id": raw_mfr,
+                        "part_number": (m.PartNumber or "").strip(),
+                        "bank": (m.BankLabel or "").strip()
+                        or (getattr(m, "DeviceLocator", None) or "").strip(),
+                        "form_factor": _form_factor(getattr(m, "FormFactor", None)),
+                        "type": mem_type,
+                    }
+                )
+            info.memory.modules = modules
+            if speeds:
+                info.memory.speed_mhz = max(speeds)
+            if types:
+                info.memory.type = "/".join(sorted(types))
+            if modules:
+                info.memory.form_factor = modules[0].get("form_factor") or "—"
+                info.memory.rated_speed_mhz = ram_rated_speed_mhz(modules)
+                info.memory.product_name = identify_ram_kit(
+                    modules, info.memory.type, info.memory.speed_mhz
+                )
         except Exception as exc:
             logger.warning("System WMI failed: %s", exc)
 
@@ -200,9 +198,24 @@ class SystemCollector:
         self._static = info
         return info
 
+    def load_static(self) -> SystemInfo:
+        """Query WMI and the registry once. Safe to call again; the result is cached."""
+        return self._load_static()
+
+    def sample_fast(self) -> SystemInfo:
+        """RAM usage from psutil. Uses cached identity when it is already loaded."""
+        if self._static is None:
+            info = SystemInfo()
+            self._fill_memory_use(info)
+            return info
+        return self._with_live_memory(self._static)
+
     def sample(self) -> SystemInfo:
         """Return system info; WMI identity is cached, RAM usage is live via psutil."""
         base = self._load_static()
+        return self._with_live_memory(base)
+
+    def _with_live_memory(self, base: SystemInfo) -> SystemInfo:
         info = SystemInfo(
             os_name=base.os_name,
             os_version=base.os_version,
@@ -231,12 +244,16 @@ class SystemCollector:
                 product_name=base.memory.product_name,
             ),
         )
+        self._fill_memory_use(info)
+        return info
+
+    @staticmethod
+    def _fill_memory_use(info: SystemInfo) -> None:
         vm = psutil.virtual_memory()
         info.memory.total_gb = vm.total / (1024**3)
         info.memory.used_gb = vm.used / (1024**3)
         info.memory.available_gb = vm.available / (1024**3)
         info.memory.percent = vm.percent
-        return info
 
 
 def _default_system_type() -> str:

@@ -22,9 +22,10 @@ from sandcrab.ui.widgets import (
 
 
 class GPUTab(ScrollableTab):
-    def __init__(self, master, collector: GPUCollector, **kwargs):
+    def __init__(self, master, collector: GPUCollector, on_reset=None, **kwargs):
         super().__init__(master, **kwargs)
         self.collector = collector
+        self._on_reset = on_reset
         self._static_ready = False
         self._build()
 
@@ -46,7 +47,7 @@ class GPUTab(ScrollableTab):
             height=28,
             fg_color=T.BG_HOVER,
             hover_color=T.BORDER,
-            command=self.collector.reset_minmax,
+            command=self._reset,
         ).grid(row=0, column=1, rowspan=2)
 
         stats = ctk.CTkFrame(self, fg_color="transparent")
@@ -145,6 +146,12 @@ class GPUTab(ScrollableTab):
             ]
         )
         self._static_ready = True
+
+    def _reset(self) -> None:
+        if self._on_reset:
+            self._on_reset()
+        else:
+            self.collector.reset_minmax()
 
     def update(self, info: GPUInfo) -> None:
         if not self._static_ready:

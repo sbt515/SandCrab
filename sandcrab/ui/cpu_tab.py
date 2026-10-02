@@ -21,9 +21,10 @@ from sandcrab.ui.widgets import (
 
 
 class CPUTab(ScrollableTab):
-    def __init__(self, master, collector: CPUCollector, **kwargs):
+    def __init__(self, master, collector: CPUCollector, on_reset=None, **kwargs):
         super().__init__(master, **kwargs)
         self.collector = collector
+        self._on_reset = on_reset
         self._core_rows: list[ProgressRow] = []
         self._static_ready = False
         self._last_core_count = 0
@@ -103,7 +104,10 @@ class CPUTab(ScrollableTab):
         self.core_hint.grid(row=0, column=0, sticky="w", pady=4)
 
     def _reset(self) -> None:
-        self.collector.reset_minmax()
+        if self._on_reset:
+            self._on_reset()
+        else:
+            self.collector.reset_minmax()
 
     def _ensure_core_rows(self, n: int) -> None:
         if n == self._last_core_count and len(self._core_rows) >= n:

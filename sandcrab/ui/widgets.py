@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tkinter as tk
+
 import customtkinter as ctk
 
 from sandcrab import theme as T
@@ -159,10 +161,8 @@ class KeyValueGrid(ctk.CTkFrame):
         if self._values.get(key) == val:
             return False
         self._values[key] = val
-        cfg: dict = {"text": val}
-        if self.wrap:
-            cfg["wraplength"] = self._wraplength
-        self._items[key].configure(**cfg)
+        # wraplength is applied in _on_configure when the width actually changes
+        self._items[key].configure(text=val)
         return True
 
     def update_values(self, mapping: dict[str, str]) -> None:
@@ -182,8 +182,18 @@ class StatBadge(ctk.CTkFrame):
         ctk.CTkLabel(
             self, text=label, font=T.FONTS["small"], text_color=T.TEXT_MUTED
         ).pack(anchor="w", padx=12, pady=(10, 0))
-        self.value_lbl = ctk.CTkLabel(
-            self, text=value, font=T.FONTS["stat"], text_color=accent
+        # Plain Tk label: live numbers repaint without a CustomTkinter canvas redraw.
+        self.value_lbl = tk.Label(
+            self,
+            text=value,
+            font=T.FONTS["stat"],
+            fg=accent,
+            bg=T.BG_PANEL,
+            anchor="w",
+            bd=0,
+            highlightthickness=0,
+            padx=0,
+            pady=0,
         )
         self.value_lbl.pack(anchor="w", padx=12, pady=(2, 10))
 
@@ -197,7 +207,7 @@ class StatBadge(ctk.CTkFrame):
 
 class ProgressRow(ctk.CTkFrame):
     def __init__(self, master, label: str, **kwargs):
-        kwargs.setdefault("fg_color", "transparent")
+        kwargs.setdefault("fg_color", T.BG_CARD)
         super().__init__(master, **kwargs)
         self.grid_columnconfigure(1, weight=1)
         self._text = "—"
@@ -212,8 +222,15 @@ class ProgressRow(ctk.CTkFrame):
         )
         self.bar.grid(row=0, column=1, sticky="ew", padx=8)
         self.bar.set(0)
-        self.value = ctk.CTkLabel(
-            self, text="—", font=T.FONTS["mono_sm"], text_color=T.TEXT_MUTED, width=120, anchor="e"
+        self.value = tk.Label(
+            self,
+            text="—",
+            font=T.FONTS["mono_sm"],
+            fg=T.TEXT_MUTED,
+            bg=T.BG_CARD,
+            anchor="e",
+            bd=0,
+            highlightthickness=0,
         )
         self.value.grid(row=0, column=2, sticky="e")
 
@@ -249,6 +266,16 @@ class ScrollableTab(ctk.CTkScrollableFrame):
         kwargs.setdefault("corner_radius", 0)
         super().__init__(master, **kwargs)
         self.grid_columnconfigure(0, weight=1)
+        # CTk binds MouseWheel on every scrollable frame. Only the visible tab scrolls.
+        self._wheel_enabled = False
+
+    def set_wheel_enabled(self, enabled: bool) -> None:
+        self._wheel_enabled = bool(enabled)
+
+    def _mouse_wheel_all(self, event):
+        if not self._wheel_enabled:
+            return
+        super()._mouse_wheel_all(event)
 
 
 def fmt_temp(v: float | None) -> str:

@@ -52,22 +52,18 @@ class StorageCollector:
     def __init__(self) -> None:
         self._disk_meta: dict[str, dict[str, Any]] | None = None
         self._wmi_disks_cache: list[dict[str, Any]] | None = None
-        # letter -> static drive fields (model, media, etc.)
+        # letter -> static drive fields (model, media, etc.). Cached for the session.
         self._letter_meta: dict[str, dict[str, Any]] | None = None
-        self._meta_mono: float = 0.0
-        self._meta_ttl_s = 120.0
 
     def _wmi_disks(self, force: bool = False) -> list[dict[str, Any]]:
         if self._wmi_disks_cache is not None and not force:
             return self._wmi_disks_cache
         disks: list[dict[str, Any]] = []
         try:
-            from .com import com_initialized
-            import wmi
+            from .wmi_session import get_wmi
 
-            with com_initialized():
-                c = wmi.WMI()
-                for d in c.Win32_DiskDrive():
+            c = get_wmi()
+            for d in c.Win32_DiskDrive():
                     disks.append(
                         {
                             "model": (d.Model or "").strip(),
@@ -109,12 +105,16 @@ class StorageCollector:
             return "HDD"
         return media or "Unknown"
 
-    def _build_letter_meta(self) -> dict[str, dict[str, Any]]:
-        """Heavy WMI mapping letter → disk model/media (cached)."""
-        import time
+    def load_meta(self, force: bool = False) -> None:
+        """Resolve drive model / media once per session (or when force=True)."""
+        if force:
+            self._letter_meta = None
+            self._wmi_disks_cache = None
+        self._build_letter_meta()
 
-        now = time.monotonic()
-        if self._letter_meta is not None and (now - self._meta_mono) < self._meta_ttl_s:
+    def _build_letter_meta(self) -> dict[str, dict[str, Any]]:
+        """Heavy WMI mapping letter → disk model/media (cached for the session)."""
+        if self._letter_meta is not None:
             return self._letter_meta
 
         wmi_disks = self._wmi_disks(force=self._wmi_disks_cache is None)
@@ -123,39 +123,37 @@ class StorageCollector:
 
         # Single WMI session + one LogicalDiskToPartition scan
         try:
-            from .com import com_initialized
-            import wmi
+            from .wmi_session import get_wmi
 
-            with com_initialized():
-                c = wmi.WMI()
-                # Build dependent letter -> disk index map once
-                letter_to_idx: dict[str, int] = {}
-                for p in c.Win32_LogicalDiskToPartition():
-                    dep = str(p.Dependent)
-                    ant = str(p.Antecedent)
-                    lm = re.search(r'DeviceID\s*=\s*"([A-Z]:)"', dep, re.I)
-                    if not lm:
-                        lm = re.search(r"([A-Z]:)", dep)
-                    dm = re.search(r"Disk\s*#(\d+)", ant, re.I)
-                    if lm and dm:
-                        letter_to_idx[lm.group(1)[0].upper()] = int(dm.group(1))
+            c = get_wmi()
+            # Build dependent letter -> disk index map once
+            letter_to_idx: dict[str, int] = {}
+            for p in c.Win32_LogicalDiskToPartition():
+                dep = str(p.Dependent)
+                ant = str(p.Antecedent)
+                lm = re.search(r'DeviceID\s*=\s*"([A-Z]:)"', dep, re.I)
+                if not lm:
+                    lm = re.search(r"([A-Z]:)", dep)
+                dm = re.search(r"Disk\s*#(\d+)", ant, re.I)
+                if lm and dm:
+                    letter_to_idx[lm.group(1)[0].upper()] = int(dm.group(1))
 
-                for letter, idx in letter_to_idx.items():
-                    meta = by_index.get(idx, {})
-                    model = meta.get("model") or "—"
-                    interface = meta.get("interface") or "—"
-                    media_type = self._infer_media(
-                        model, interface, meta.get("media") or "", meta.get("pnp") or ""
-                    )
-                    if media_type in ("SSD", "Unknown", "—") and re_has_nvme_model(model):
-                        media_type = "NVMe SSD"
-                    letter_meta[letter] = {
-                        "model": model,
-                        "serial": meta.get("serial") or "—",
-                        "interface": interface,
-                        "media_type": media_type,
-                        "size_bytes": meta.get("size") or 0,
-                    }
+            for letter, idx in letter_to_idx.items():
+                meta = by_index.get(idx, {})
+                model = meta.get("model") or "—"
+                interface = meta.get("interface") or "—"
+                media_type = self._infer_media(
+                    model, interface, meta.get("media") or "", meta.get("pnp") or ""
+                )
+                if media_type in ("SSD", "Unknown", "—") and re_has_nvme_model(model):
+                    media_type = "NVMe SSD"
+                letter_meta[letter] = {
+                    "model": model,
+                    "serial": meta.get("serial") or "—",
+                    "interface": interface,
+                    "media_type": media_type,
+                    "size_bytes": meta.get("size") or 0,
+                }
         except Exception as exc:
             logger.warning("WMI letter map failed: %s", exc)
 
@@ -175,15 +173,11 @@ class StorageCollector:
             }
 
         self._letter_meta = letter_meta
-        self._meta_mono = now
         return letter_meta
 
-    def list_drives(self, force_meta: bool = False) -> list[DriveInfo]:
-        """List drives. WMI model mapping is cached; free/used space is always live."""
-        if force_meta:
-            self._letter_meta = None
-            self._wmi_disks_cache = None
-        letter_meta = self._build_letter_meta()
+    def list_usage(self) -> list[DriveInfo]:
+        """Free and used space from psutil. Model names come from the session cache."""
+        letter_meta = self._letter_meta or {}
         drives: list[DriveInfo] = []
 
         for part in psutil.disk_partitions(all=False):
@@ -227,6 +221,11 @@ class StorageCollector:
 
         drives.sort(key=lambda d: d.label)
         return drives
+
+    def list_drives(self, force_meta: bool = False) -> list[DriveInfo]:
+        """List drives. WMI model mapping is cached; free/used space is always live."""
+        self.load_meta(force=force_meta)
+        return self.list_usage()
 
     def physical_disks(self) -> list[dict[str, Any]]:
         out = []

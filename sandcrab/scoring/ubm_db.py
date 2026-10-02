@@ -202,8 +202,12 @@ class UserBenchmarkDB:
             return True
         return False
 
-    def download(self, timeout: int = 60) -> dict[str, str]:
-        """Download/refresh official CSVs. Returns status per category."""
+    def download_files(self, timeout: int = 60) -> dict[str, str]:
+        """Download official CSVs. Does not reload the in-memory tables.
+
+        The collector thread calls ``load()`` after this returns so a download
+        thread never mutates ``self.parts`` while a score is running.
+        """
         self.root.mkdir(parents=True, exist_ok=True)
         status: dict[str, str] = {}
         headers = {"User-Agent": "SandCrab/1.0 (UserBenchmark CSV refresh; local desktop app)"}
@@ -223,6 +227,11 @@ class UserBenchmarkDB:
             except Exception as exc:
                 status[cat] = f"error: {exc}"
                 logger.warning("UBM download failed for %s: %s", cat, exc)
+        return status
+
+    def download(self, timeout: int = 60) -> dict[str, str]:
+        """Download/refresh official CSVs and reload them. Returns status per category."""
+        status = self.download_files(timeout=timeout)
         self.load()
         return status
 

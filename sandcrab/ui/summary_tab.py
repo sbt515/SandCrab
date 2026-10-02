@@ -303,6 +303,29 @@ class SummaryTab(ScrollableTab):
             if sto_total > 0
             else "—"
         )
+        sig = "|".join(
+            [
+                cpu_name,
+                cpu_ghz,
+                ram_total,
+                ram_sub,
+                board_name,
+                socket,
+                gpu_name,
+                gpu_vram,
+                sto_main,
+                f"{sto_used:.0f}",
+                system.hostname or "",
+                system.device_id or "",
+                system.os_build or "",
+                f"{system.memory.percent:.0f}",
+                system.memory.product_name or "",
+                gpu.driver_version or "",
+                system.bios or "",
+            ]
+        )
+        if self._ready and sig == self._last_sig:
+            return
 
         self._set_metric(self.card_ram, ram_total, ram_sub)
         self._set_metric(self.card_cpu, cpu_name, cpu_ghz)
@@ -388,18 +411,4 @@ class SummaryTab(ScrollableTab):
             self.mem_grid.set_rows([("Modules", "No module details available")])
 
         self._ready = True
-        self._last_sig = "|".join(
-            [
-                cpu_name,
-                ram_total,
-                ram_sub,
-                board_name,
-                socket,
-                gpu_name,
-                sto_main,
-                system.hostname or "",
-                system.device_id or "",
-                system.os_build or "",
-                f"{system.memory.percent:.0f}",
-            ]
-        )
+        self._last_sig = sig

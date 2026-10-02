@@ -123,33 +123,33 @@ HDD,,Seagate,ST1000VM002-1CT162 1TB,108,74.7,39407,https://hdd.userbenchmark.com
 HDD,WD4001FAEX,WD,Black 4TB (2012),109,74.1,4113,https://hdd.userbenchmark.com/WD-Black-4TB-2012/Rating/1599
 HDD,WD2001FFSX,WD,Red Pro 2TB (2014),110,73.9,716,https://hdd.userbenchmark.com/SpeedTest/25063/WDC-WD2001FFSX-68JNU
 HDD,WD2000FYYZ,WD,Re 2TB (2012),111,73.7,5893,https://hdd.userbenchmark.com/SpeedTest/1402/WDC-WD2000FYYZ-5
-HDD,ST6000DM004,Seagate,Barracuda Pro 6TB (2016),112,73.6,296,https://hdd.userbenchmark.com/Seagate-Barracuda-Pro-6TB-2016/Rating/3900
-HDD,WD60PURZ,WD,Purple Surveillance 6TB (2017),113,73.2,2944,https://hdd.userbenchmark.com/SpeedTest/342114/WDC-WD60PURZ-85ZUFY1
-HDD,HUS724030ALE640,Hitachi,UltraStar 7K4000 3TB,114,73.1,82,https://hdd.userbenchmark.com/SpeedTest/14588/Hitachi-HUS724030ALE640
-HDD,0S03664,HGST,Deskstar NAS 4TB,115,73,7986,https://hdd.userbenchmark.com/HGST-Deskstar-NAS-4TB/Rating/1971
-HDD,ST4000DX001,Seagate,Desktop SSHD 4TB,116,72.5,19674,https://hdd.userbenchmark.com/Seagate-Desktop-SSHD-4TB/Rating/2668
-HDD,STCL4000400,Seagate,Desktop SSHD 4TB,116,72.5,19674,https://hdd.userbenchmark.com/Seagate-Desktop-SSHD-4TB/Rating/2668
-HDD,,Seagate,ST33000650NS 3TB,117,72,3609,https://hdd.userbenchmark.com/SpeedTest/9344/ST33000650NS
-HDD,WD20PURZ,WD,Purple Surveillance 2TB (2017),118,71.9,11781,https://hdd.userbenchmark.com/SpeedTest/306805/WDC-WD20PURZ-85GU6Y0
-HDD,,Seagate,ST32000645NS 2TB,119,71.8,1052,https://hdd.userbenchmark.com/SpeedTest/9954/Seagate-ST32000645NS
-HDD,,Hitachi,HDS721010DLE630 1TB,120,71.5,19279,https://hdd.userbenchmark.com/SpeedTest/744/Hitachi-HDS721010DLE630
-HDD,WD40PURX,WD,Purple 4TB (2014),121,71.1,8426,https://hdd.userbenchmark.com/SpeedTest/13618/WDC-WD40PURX-64GVNY0
-HDD,,Hitachi,HDS724040ALE640 4TB,122,70.6,6270,https://hdd.userbenchmark.com/SpeedTest/1070/HGST-HDS724040ALE640
-HDD,WD30EZRZ,WD,Blue 3TB (2015),123,70.6,75644,https://hdd.userbenchmark.com/WD-Blue-3TB-2015/Rating/3522
-HDD,,Seagate,ST2000NM0011 2TB,124,69.2,4076,https://hdd.userbenchmark.com/SpeedTest/3761/ST2000NM0011
-HDD,,Hitachi,HUA723030ALA640 3TB,125,69.1,11382,https://hdd.userbenchmark.com/SpeedTest/5187/Hitachi-HUA723030ALA640
-HDD,HDWA130XZSTA,Toshiba,E300 3TB,126,69.1,1216,https://hdd.userbenchmark.com/Toshiba-E300-3TB/Rating/3596
-HDD,HDWA130EZSTA,Toshiba,E300 3TB,126,69.1,1216,https://hdd.userbenchmark.com/Toshiba-E300-3TB/Rating/3596
-HDD,,WD,WD1500HLHX-01JJPV0 150GB,127,69.1,645,https://hdd.userbenchmark.com/SpeedTest/5038/WDC-WD1500HLHX-01JJPV0
-HDD,,Hitachi,HDS5C3030BLE630 3TB,128,69,1336,https://hdd.userbenchmark.com/SpeedTest/8059/Hitachi-HDS5C3030BLE630
-HDD,,Toshiba,DT01ABA300 3TB,129,69,5677,https://hdd.userbenchmark.com/SpeedTest/8588/TOSHIBA-DT01ABA300
-HDD,,Seagate,ST33000651AS 3TB,130,68.8,5029,https://hdd.userbenchmark.com/SpeedTest/2159/ST33000651AS
-HDD,,WD,WD6000BLHX-01V7BV0 600GB,131,68.5,266,https://hdd.userbenchmark.com/SpeedTest/6689/WDC-WD6000BLHX-01V7BV0
-HDD,HDS723030ALA640,Hitachi,Deskstar 7K3000 3TB,132,68.3,6344,https://hdd.userbenchmark.com/Hitachi-Deskstar-7K3000-3TB/Rating/1373
-HDD,WD10PURZ,WD,Purple Surveillance 1TB (2017),133,68.3,9464,https://hdd.userbenchmark.com/SpeedTest/310059/WDC-WD10PURZ-85U8XY0
-HDD,HDWA120XZSTA,Toshiba,E300 2TB,134,68.3,2046,https://hdd.userbenchmark.com/Toshiba-E300-2TB/Rating/3595
-HDD,HDWA120EZSTA,Toshiba,E300 2TB,134,68.3,2046,https://hdd.userbenchmark.com/Toshiba-E300-2TB/Rating/3595
-HDD,WD1503FYYS,WD,Re 1.5TB ,135,68.1,153,https://hdd.userbenchmark.com/SpeedTest/14718/WDC-WD1503FYYS-01T8B0
+HDD,WD60PURZ,WD,Purple Surveillance 6TB (2017),112,73.2,2944,https://hdd.userbenchmark.com/SpeedTest/342114/WDC-WD60PURZ-85ZUFY1
+HDD,HUS724030ALE640,Hitachi,UltraStar 7K4000 3TB,113,73.1,82,https://hdd.userbenchmark.com/SpeedTest/14588/Hitachi-HUS724030ALE640
+HDD,0S03664,HGST,Deskstar NAS 4TB,114,73,7986,https://hdd.userbenchmark.com/HGST-Deskstar-NAS-4TB/Rating/1971
+HDD,ST4000DX001,Seagate,Desktop SSHD 4TB,115,72.5,19674,https://hdd.userbenchmark.com/Seagate-Desktop-SSHD-4TB/Rating/2668
+HDD,STCL4000400,Seagate,Desktop SSHD 4TB,115,72.5,19674,https://hdd.userbenchmark.com/Seagate-Desktop-SSHD-4TB/Rating/2668
+HDD,,Seagate,ST33000650NS 3TB,116,72,3609,https://hdd.userbenchmark.com/SpeedTest/9344/ST33000650NS
+HDD,WD20PURZ,WD,Purple Surveillance 2TB (2017),117,71.9,11781,https://hdd.userbenchmark.com/SpeedTest/306805/WDC-WD20PURZ-85GU6Y0
+HDD,,Seagate,ST32000645NS 2TB,118,71.8,1052,https://hdd.userbenchmark.com/SpeedTest/9954/Seagate-ST32000645NS
+HDD,,Hitachi,HDS721010DLE630 1TB,119,71.5,19279,https://hdd.userbenchmark.com/SpeedTest/744/Hitachi-HDS721010DLE630
+HDD,WD40PURX,WD,Purple 4TB (2014),120,71.1,8426,https://hdd.userbenchmark.com/SpeedTest/13618/WDC-WD40PURX-64GVNY0
+HDD,,Hitachi,HDS724040ALE640 4TB,121,70.6,6270,https://hdd.userbenchmark.com/SpeedTest/1070/HGST-HDS724040ALE640
+HDD,WD30EZRZ,WD,Blue 3TB (2015),122,70.6,75644,https://hdd.userbenchmark.com/WD-Blue-3TB-2015/Rating/3522
+HDD,,Seagate,ST2000NM0011 2TB,123,69.2,4076,https://hdd.userbenchmark.com/SpeedTest/3761/ST2000NM0011
+HDD,,Hitachi,HUA723030ALA640 3TB,124,69.1,11382,https://hdd.userbenchmark.com/SpeedTest/5187/Hitachi-HUA723030ALA640
+HDD,HDWA130XZSTA,Toshiba,E300 3TB,125,69.1,1216,https://hdd.userbenchmark.com/Toshiba-E300-3TB/Rating/3596
+HDD,HDWA130EZSTA,Toshiba,E300 3TB,125,69.1,1216,https://hdd.userbenchmark.com/Toshiba-E300-3TB/Rating/3596
+HDD,,WD,WD1500HLHX-01JJPV0 150GB,126,69.1,645,https://hdd.userbenchmark.com/SpeedTest/5038/WDC-WD1500HLHX-01JJPV0
+HDD,,Hitachi,HDS5C3030BLE630 3TB,127,69,1336,https://hdd.userbenchmark.com/SpeedTest/8059/Hitachi-HDS5C3030BLE630
+HDD,,Toshiba,DT01ABA300 3TB,128,69,5677,https://hdd.userbenchmark.com/SpeedTest/8588/TOSHIBA-DT01ABA300
+HDD,,Seagate,ST33000651AS 3TB,129,68.8,5029,https://hdd.userbenchmark.com/SpeedTest/2159/ST33000651AS
+HDD,,WD,WD6000BLHX-01V7BV0 600GB,130,68.5,266,https://hdd.userbenchmark.com/SpeedTest/6689/WDC-WD6000BLHX-01V7BV0
+HDD,HDS723030ALA640,Hitachi,Deskstar 7K3000 3TB,131,68.3,6344,https://hdd.userbenchmark.com/Hitachi-Deskstar-7K3000-3TB/Rating/1373
+HDD,WD10PURZ,WD,Purple Surveillance 1TB (2017),132,68.3,9464,https://hdd.userbenchmark.com/SpeedTest/310059/WDC-WD10PURZ-85U8XY0
+HDD,HDWA120XZSTA,Toshiba,E300 2TB,133,68.3,2046,https://hdd.userbenchmark.com/Toshiba-E300-2TB/Rating/3595
+HDD,HDWA120EZSTA,Toshiba,E300 2TB,133,68.3,2046,https://hdd.userbenchmark.com/Toshiba-E300-2TB/Rating/3595
+HDD,WD1503FYYS,WD,Re 1.5TB ,134,68.1,153,https://hdd.userbenchmark.com/SpeedTest/14718/WDC-WD1503FYYS-01T8B0
+HDD,ST6000DM004,Seagate,Barracuda Pro 6TB (2016),135,67.7,374,https://hdd.userbenchmark.com/Seagate-Barracuda-Pro-6TB-2016/Rating/3900
 HDD,,Hitachi,HDS72302 2TB,136,67.5,460,https://hdd.userbenchmark.com/SpeedTest/1223/Hitachi-HDS72302
 HDD,WD10EZRZ,WD,Blue 1TB (2015),137,67.4,52322,https://hdd.userbenchmark.com/WD-Blue-1TB-2015/Rating/3520
 HDD,WD30EFRX,WD,Red 3TB (2012),138,67.3,68726,https://hdd.userbenchmark.com/WD-Red-3TB-2012/Rating/1386
@@ -183,16 +183,16 @@ HDD,,WD,WD45 00HLHX-01JJPV0 450GB,165,64,62,https://hdd.userbenchmark.com/SpeedT
 HDD,WD10EZRX,WD,Green 1TB (2011),166,64,143477,https://hdd.userbenchmark.com/SpeedTest/1216/WDC-WD10EZRX-00A8LB0
 HDD,,Hitachi,HUA723020ALA641 2TB,167,63.8,30011,https://hdd.userbenchmark.com/SpeedTest/11019/Hitachi-HUA723020ALA641
 HDD,,WD,WD1501FASS-00U0B 1.5TB,168,63.7,1224,https://hdd.userbenchmark.com/SpeedTest/6711/WDC-WD1501FASS-00U0B
-HDD,ST12000VN0007,Seagate,IronWolf 12TB (2017),169,63.7,54,https://hdd.userbenchmark.com/SpeedTest/408715/ST12000VN0007-2GS116
-HDD,,WD,WD3000HLHX-01JJPV0 300GB,170,63.6,3057,https://hdd.userbenchmark.com/SpeedTest/3987/WDC-WD3000HLHX-01JJPV0
-HDD,WD20EZRX,WD,Green 2TB (2012),171,63.6,170877,https://hdd.userbenchmark.com/WD-Green-2TB-2012/Rating/1781
-HDD,ST4000DM004,Seagate,Barracuda 4TB (2017),172,63.4,338896,https://hdd.userbenchmark.com/SpeedTest/243570/ST4000DM004-2CV104
-HDD,,WD,WD30EURX 3TB,173,63.3,1455,https://hdd.userbenchmark.com/SpeedTest/4058/WDC-WD30EURX-63T0FY0
-HDD,,Samsung,HD103SM 1TB,174,63.2,933,https://hdd.userbenchmark.com/SpeedTest/3901/SAMSUNG-HD103SM
-HDD,ST8000DM004,Seagate,Barracuda 8TB (2017),175,62.7,84301,https://hdd.userbenchmark.com/SpeedTest/323996/ST8000DM004-2CX188
-HDD,WD40E31X,WD,Blue SSHD 4TB (2015),176,62.4,1900,https://hdd.userbenchmark.com/SpeedTest/35578/WDC-WD40E31X-00HY4A0
-HDD,WD30EZRX,WD,Green 3TB (2011),177,62.3,112929,https://hdd.userbenchmark.com/WD-Green-3TB-2011/Rating/1415
-HDD,,Seagate,Backup+ Desk 4TB,178,62.2,1852,https://hdd.userbenchmark.com/SpeedTest/3619/Seagate-Backup--Desk
+HDD,,WD,WD3000HLHX-01JJPV0 300GB,169,63.6,3057,https://hdd.userbenchmark.com/SpeedTest/3987/WDC-WD3000HLHX-01JJPV0
+HDD,WD20EZRX,WD,Green 2TB (2012),170,63.6,170877,https://hdd.userbenchmark.com/WD-Green-2TB-2012/Rating/1781
+HDD,ST4000DM004,Seagate,Barracuda 4TB (2017),171,63.4,338896,https://hdd.userbenchmark.com/SpeedTest/243570/ST4000DM004-2CV104
+HDD,,WD,WD30EURX 3TB,172,63.3,1455,https://hdd.userbenchmark.com/SpeedTest/4058/WDC-WD30EURX-63T0FY0
+HDD,,Samsung,HD103SM 1TB,173,63.2,933,https://hdd.userbenchmark.com/SpeedTest/3901/SAMSUNG-HD103SM
+HDD,ST8000DM004,Seagate,Barracuda 8TB (2017),174,62.7,84301,https://hdd.userbenchmark.com/SpeedTest/323996/ST8000DM004-2CX188
+HDD,WD40E31X,WD,Blue SSHD 4TB (2015),175,62.4,1900,https://hdd.userbenchmark.com/SpeedTest/35578/WDC-WD40E31X-00HY4A0
+HDD,WD30EZRX,WD,Green 3TB (2011),176,62.3,112929,https://hdd.userbenchmark.com/WD-Green-3TB-2011/Rating/1415
+HDD,,Seagate,Backup+ Desk 4TB,177,62.2,1852,https://hdd.userbenchmark.com/SpeedTest/3619/Seagate-Backup--Desk
+HDD,ST12000VN0007,Seagate,IronWolf 12TB (2017),178,62.2,52,https://hdd.userbenchmark.com/SpeedTest/408715/ST12000VN0007-2GS116
 HDD,ST8000AS0002,Seagate,Archive HDD 8TB (2015),179,62.2,2619,https://hdd.userbenchmark.com/SpeedTest/30791/ST8000AS0002-1NA17Z
 HDD,,Toshiba,MK1002TSKB 1TB,180,62.2,962,https://hdd.userbenchmark.com/SpeedTest/6001/TOSHIBA-MK1002TSKB
 HDD,,WD,WD30EURS-63SPKY0 3TB,181,61.4,3175,https://hdd.userbenchmark.com/SpeedTest/1387/WDC-WD30EURS-63SPKY0

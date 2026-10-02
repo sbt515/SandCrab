@@ -14,15 +14,18 @@ from sandcrab.ui.widgets import Card, ScrollableTab
 
 
 class StorageTab(ScrollableTab):
-    def __init__(self, master, collector: StorageCollector, **kwargs):
+    def __init__(self, master, collector: StorageCollector, on_bench=None, on_refresh=None, **kwargs):
         super().__init__(master, **kwargs)
         self.collector = collector
+        self._on_bench = on_bench
+        self._on_refresh = on_refresh
         self._drives: list[DriveInfo] = []
         self._bench: DiskBenchmark | None = None
         self._running = False
+        self._drive_text = ""
+        self._menu_labels: tuple[str, ...] = ()
         self._result_labels: dict[str, dict[str, ctk.CTkLabel]] = {}
         self._build()
-        self.refresh_drives()
 
     def _build(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -46,6 +49,7 @@ class StorageTab(ScrollableTab):
             inv, height=110, font=T.FONTS["mono_sm"], fg_color=T.BG_PANEL, text_color=T.TEXT
         )
         self.drive_list.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
+        self.drive_list.insert("1.0", "Loading drives…")
 
         # Controls
         ctrl = Card(self, "Test Configuration")
@@ -110,7 +114,7 @@ class StorageTab(ScrollableTab):
             text="Refresh Drives",
             fg_color=T.BG_HOVER,
             hover_color=T.BORDER,
-            command=self.refresh_drives,
+            command=self._request_refresh,
             width=120,
         ).pack(side="left")
 
@@ -153,8 +157,9 @@ class StorageTab(ScrollableTab):
         note = ctk.CTkLabel(
             self,
             text=(
-                "Note: Results use SandCrab's pure-Python I/O engine and will not match CrystalDiskMark "
-                "bit-for-bit (different QD implementation & OS cache behavior). Use the same profile "
+                "Note: Results use unbuffered overlapped I/O, so queue depth is real outstanding commands. "
+                "If that open fails, SandCrab falls back to its Python I/O engine. "
+                "Numbers will not match CrystalDiskMark bit-for-bit. Use the same profile "
                 "for relative comparisons. Large test sizes are more accurate. Avoid running on nearly-full drives."
             ),
             font=T.FONTS["small"],
@@ -165,8 +170,15 @@ class StorageTab(ScrollableTab):
         )
         note.grid(row=4, column=0, sticky="ew", padx=20, pady=(4, 20))
 
-    def refresh_drives(self) -> None:
-        self._drives = self.collector.list_drives()
+    def _request_refresh(self) -> None:
+        if self._on_refresh:
+            self.status_lbl.configure(text="Refreshing drives…")
+            self._on_refresh()
+        else:
+            self.set_drives(self.collector.list_drives(force_meta=True))
+
+    def set_drives(self, drives: list[DriveInfo]) -> None:
+        self._drives = list(drives)
         lines = []
         labels = []
         for d in self._drives:
@@ -175,14 +187,24 @@ class StorageTab(ScrollableTab):
                 f"{d.total_gb:.0f} GB ({d.percent_used:.0f}% used)  |  free {d.free_gb:.1f} GB"
             )
             labels.append(f"{d.label}: {d.mountpoint} — {d.model}")
-        self.drive_list.delete("1.0", "end")
-        self.drive_list.insert("1.0", "\n".join(lines) if lines else "No drives found.")
-        if labels:
-            self.drive_menu.configure(values=labels)
-            self.drive_var.set(labels[0])
-        else:
-            self.drive_menu.configure(values=["—"])
-            self.drive_var.set("—")
+        text = "\n".join(lines) if lines else "No drives found."
+        if text != self._drive_text:
+            self._drive_text = text
+            self.drive_list.delete("1.0", "end")
+            self.drive_list.insert("1.0", text)
+        menu_key = tuple(labels)
+        if menu_key != self._menu_labels:
+            self._menu_labels = menu_key
+            if labels:
+                current = self.drive_var.get()
+                self.drive_menu.configure(values=labels)
+                if current not in labels:
+                    self.drive_var.set(labels[0])
+            else:
+                self.drive_menu.configure(values=["—"])
+                self.drive_var.set("—")
+        if not self._running and str(self.status_lbl.cget("text")).startswith("Refreshing"):
+            self.status_lbl.configure(text="Idle")
 
     def _size_mb(self) -> int:
         mapping = {
@@ -227,6 +249,8 @@ class StorageTab(ScrollableTab):
                 lbl.configure(text="…")
 
         self._running = True
+        if self._on_bench:
+            self._on_bench(True)
         self.start_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
         self.progress.set(0)
@@ -264,6 +288,8 @@ class StorageTab(ScrollableTab):
     def _ui_done(self, result: BenchmarkResult) -> None:
         self._running = False
         self._bench = None
+        if self._on_bench:
+            self._on_bench(False)
         self.start_btn.configure(state="normal")
         self.cancel_btn.configure(state="disabled")
         self.progress.set(1.0 if not result.cancelled else self.progress.get())
@@ -281,8 +307,16 @@ class StorageTab(ScrollableTab):
             cells["r_iops"].configure(text=f"{t.read_iops:.0f}" if t.read_iops else "—")
             cells["w_iops"].configure(text=f"{t.write_iops:.0f}" if t.write_iops else "—")
 
+        ok_tests = [t for t in result.tests if t.ok and t.name in self._result_labels]
         if result.cancelled:
             self.status_lbl.configure(text="Benchmark cancelled.")
+        elif not ok_tests:
+            err = next((t.error for t in result.tests if t.error), "Benchmark failed.")
+            self.status_lbl.configure(text=err)
+            for cells in self._result_labels.values():
+                for lbl in cells.values():
+                    if lbl.cget("text") == "…":
+                        lbl.configure(text="—")
         else:
             self.status_lbl.configure(
                 text=f"Done in {result.duration_s:.1f}s on {result.drive}"

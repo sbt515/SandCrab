@@ -9,14 +9,14 @@ SSD,MZ-VAP2T0BW,Samsung,9100 Pro M.2 2TB,5,632,9149,https://ssd.userbenchmark.co
 SSD,MZ-VAP2T0B/AM,Samsung,9100 Pro M.2 2TB,5,632,9149,https://ssd.userbenchmark.com/SpeedTest/2400738/Samsung-SSD-9100-PRO-2TB
 SSD,MZ-VAP4T0BW,Samsung,9100 Pro M.2 4TB,6,631,3818,https://ssd.userbenchmark.com/SpeedTest/2400637/Samsung-SSD-9100-PRO-4TB
 SSD,MZ-VAP4T0B/AM,Samsung,9100 Pro M.2 4TB,6,631,3818,https://ssd.userbenchmark.com/SpeedTest/2400637/Samsung-SSD-9100-PRO-4TB
-SSD,LNM109P004T,Lexar,NM1090 Pro M.2 4TB,7,609,44,https://ssd.userbenchmark.com/SpeedTest/2427415/Lexar-SSD-NM1090-PRO-4TB
+SSD,LNM109P004T,Lexar,NM1090 Pro M.2 4TB,7,613,71,https://ssd.userbenchmark.com/SpeedTest/2427415/Lexar-SSD-NM1090-PRO-4TB
 SSD,CT2000T705SSD3,Crucial,T705 M.2 2TB,8,607,3337,https://ssd.userbenchmark.com/Crucial-T705-M2-2TB/Rating/4167
 SSD,CT2000T705SSD5,Crucial,T705 M.2 2TB,8,607,3337,https://ssd.userbenchmark.com/Crucial-T705-M2-2TB/Rating/4167
-SSD,CT4000T710SSD8,Crucial,T710 M.2 4TB,9,589,399,https://ssd.userbenchmark.com/SpeedTest/2434211/CT4000T710SSD8
+SSD,CT4000T710SSD8,Crucial,T710 M.2 4TB,9,607,417,https://ssd.userbenchmark.com/SpeedTest/2434211/CT4000T710SSD8
 SSD,CT2000T700SSD3,Crucial,T700 M.2 2TB,10,587,5216,https://ssd.userbenchmark.com/Crucial-T700-M2-2TB/Rating/4164
 SSD,CT2000T700SSD5,Crucial,T700 M.2 2TB,10,587,5216,https://ssd.userbenchmark.com/Crucial-T700-M2-2TB/Rating/4164
 SSD,WDS100T1X0M,WD,Black SN8100 M.2 1TB,11,573,850,https://ssd.userbenchmark.com/WD-Black-SN8100-M2-1TB/Rating/4190
-SSD,CT2000T710SSD8,Crucial,T710 M.2 2TB,12,544,648,https://ssd.userbenchmark.com/SpeedTest/2429265/CT2000T710SSD8
+SSD,CT2000T710SSD8,Crucial,T710 M.2 2TB,12,545,998,https://ssd.userbenchmark.com/SpeedTest/2429265/CT2000T710SSD8
 SSD,LNM109P002T,Lexar,NM1090 Pro M.2 2TB,13,525,312,https://ssd.userbenchmark.com/SpeedTest/2403806/Lexar-SSD-NM1090-PRO-2TB
 SSD,MZ-VAP1T0BW,Samsung,9100 Pro M.2 1TB,14,522,4429,https://ssd.userbenchmark.com/SpeedTest/2401272/Samsung-SSD-9100-PRO-1TB
 SSD,MZ-VAP1T0B/AM,Samsung,9100 Pro M.2 1TB,14,522,4429,https://ssd.userbenchmark.com/SpeedTest/2401272/Samsung-SSD-9100-PRO-1TB
@@ -885,7 +885,7 @@ SSD,CSSD-F60GBGT-BK,Corsair,Force GT 60GB,825,59.3,1562,https://ssd.userbenchmar
 SSD,,Spcc,Solid State Disk 120GB,826,59.2,22489,https://ssd.userbenchmark.com/SpeedTest/12061/SPCC-Solid-State-Disk
 SSD,PT240GS25SSDR,Patriot,Torch 240GB,827,59.1,69,https://ssd.userbenchmark.com/SpeedTest/18783/Patriot-Torch
 SSD,,Samsung,MZMTE256HMHP-000SO 256GB,828,59.1,23,https://ssd.userbenchmark.com/SpeedTest/12855/SAMSUNG-MZMTE256HMHP-000SO
-SSD,CT256M4SSD3,Crucial,M4 256GB mSATA,829,59,24,https://ssd.userbenchmark.com/SpeedTest/5098/M4-CT256-M4-CT256M4SSD3
+SSD,CT256M4SSD3,Crucial,M4 256GB mSATA,829,58.8,25,https://ssd.userbenchmark.com/SpeedTest/5098/M4-CT256-M4-CT256M4SSD3
 SSD,SD8SBAT-128G-1122,SanDisk,Z400s 128GB,830,58.7,15991,https://ssd.userbenchmark.com/SpeedTest/34216/SanDisk-SD8SBAT128G1122
 SSD,CT120M500SSD3,Crucial,M500 mSATA 120GB,831,58.7,916,https://ssd.userbenchmark.com/SpeedTest/6146/Crucial-CT120M500SSD3
 SSD,ASX900S3-512GM-C,Adata,XPG SX900 512GB,832,58.6,1547,https://ssd.userbenchmark.com/SpeedTest/5993/ADATA-SX900

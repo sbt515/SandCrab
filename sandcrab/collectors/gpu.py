@@ -6,10 +6,13 @@ import logging
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import hardware_monitor as lhm
+from . import nvml
+from .wmi_session import get_wmi
 
 logger = logging.getLogger(__name__)
 
@@ -116,18 +119,18 @@ class GPUCollector:
         self._nvidia_cache_mono: float = 0.0
         self._base_info: GPUInfo | None = None
         self._nv_min_interval_s = 2.0
+        # Last live readings. A fast NVML sample must not blank LHM-only fields
+        # (hotspot, memory temp, fan RPM) or an AMD/Intel reading between updates.
+        self._saved_live: dict[str, float] = {}
+        self._saved_lhm_backend = False
 
     def _wmi_adapters(self) -> list[dict[str, Any]]:
         if self._wmi_cache is not None:
             return self._wmi_cache
         adapters: list[dict[str, Any]] = []
         try:
-            from .com import com_initialized
-            import wmi
-
-            with com_initialized():
-                c = wmi.WMI()
-                for g in c.Win32_VideoController():
+            c = get_wmi()
+            for g in c.Win32_VideoController():
                     name = (g.Name or "").strip()
                     if not name:
                         continue
@@ -225,7 +228,7 @@ class GPUCollector:
                 query,
                 capture_output=True,
                 text=True,
-                timeout=3,
+                timeout=1.5,
                 creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
             )
             if r.returncode != 0 or not r.stdout.strip():
@@ -244,6 +247,23 @@ class GPUCollector:
         except Exception as exc:
             logger.warning("nvidia-smi failed: %s", exc)
             return self._nvidia_cache
+
+    def _live_nv(self, *, light: bool, allow_smi: bool) -> dict[str, Any]:
+        """NVML when the driver library is present, otherwise throttled nvidia-smi."""
+        if nvml.is_available():
+            data = nvml.query(light=light)
+            if data:
+                if light and self._nvidia_cache:
+                    merged = dict(self._nvidia_cache)
+                    merged.update(data)
+                    data = merged
+                self._nvidia_cache = data
+                self._nvidia_cache_mono = time.monotonic()
+                return data
+            return self._nvidia_cache
+        if not allow_smi:
+            return self._nvidia_cache
+        return self._nvidia_smi(light=light)
 
     def _apply_meta(self, info: GPUInfo) -> None:
         meta = _match_gpu_meta(info.name)
@@ -346,12 +366,18 @@ class GPUCollector:
         include_sensors: bool = True,
         light: bool = False,
         force_nv: bool = False,
+        load_identity: bool = True,
+        allow_smi: bool = True,
     ) -> GPUInfo:
         """Sample GPU metrics.
 
-        light=True: throttled light nvidia-smi (status), skips full LHM merge when NV data present.
+        Live NVIDIA data comes from NVML. ``nvidia-smi`` runs only when NVML
+        is missing. WMI identity is skipped until ``load_identity`` is set.
         """
-        base = self._build_base()
+        if self._base_info is None and load_identity:
+            base = self._build_base()
+        else:
+            base = self._base_info or GPUInfo()
         # Copy fields into a fresh instance so UI can hold previous samples safely
         info = GPUInfo(
             name=base.name,
@@ -384,9 +410,12 @@ class GPUCollector:
             adapters=base.adapters,
         )
 
-        nv = self._nvidia_smi(force=force_nv, light=light)
+        if force_nv and not nvml.is_available():
+            nv = self._nvidia_smi(force=True, light=light)
+        else:
+            nv = self._live_nv(light=light, allow_smi=allow_smi)
         if nv:
-            info.sensor_backend = "nvidia-smi"
+            info.sensor_backend = "NVML" if nvml.is_available() else "nvidia-smi"
             if nv.get("name"):
                 info.name = nv["name"]
             if nv.get("driver_version"):
@@ -430,6 +459,8 @@ class GPUCollector:
             if snap is not None and snap.available:
                 self._apply_lhm(info, snap)
 
+        self._overlay_saved_sensors(info)
+
         if info.temp_c is not None:
             if self._temp_min is None or info.temp_c < self._temp_min:
                 self._temp_min = info.temp_c
@@ -447,6 +478,30 @@ class GPUCollector:
             info.tdp_w = info.power_limit_w
 
         return info
+
+    def _overlay_saved_sensors(self, info: GPUInfo) -> None:
+        for name in (
+            "temp_c",
+            "temp_hotspot_c",
+            "temp_mem_c",
+            "load_pct",
+            "mem_load_pct",
+            "gpu_clock_mhz",
+            "mem_clock_mhz",
+            "power_w",
+            "fan_pct",
+            "fan_rpm",
+        ):
+            value = getattr(info, name)
+            if value is not None:
+                self._saved_live[name] = value
+            elif name in self._saved_live:
+                setattr(info, name, self._saved_live[name])
+        backend = info.sensor_backend or ""
+        if "LHM" in backend:
+            self._saved_lhm_backend = True
+        elif self._saved_lhm_backend and "LHM" not in backend:
+            info.sensor_backend = (backend + " + LHM").strip(" +")
 
     def reset_minmax(self) -> None:
         self._temp_min = None
