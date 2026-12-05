@@ -33,6 +33,9 @@ desktop.ini
 .env.*
 *.log
 
+# Rebuilt on this PC from UserBenchmark lookups. Not part of the app.
+data/userbenchmark/builder_id_cache.json
+
 # Workspace (optional local IDE config)
 # Keep SandCrab.code-workspace if you want shared settings; uncomment to ignore:
 # SandCrab.code-workspace

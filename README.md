@@ -23,8 +23,9 @@ SandCrab brings Core Temp–style CPU monitoring, GPU-Z–style graphics info, C
 
 ## Install & Run
 
+From the repository root:
+
 ```powershell
-cd "."
 python -m pip install -r requirements.txt
 python main.py
 ```
